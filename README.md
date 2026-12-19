@@ -12,6 +12,10 @@ Works on desktop and phone. No install needed. Turn your sound on. Tap **Full sc
 
 ## Screenshots
 
+**Chevy 454 big block: big cam, pushrods and rockers**
+
+![Chevy 454 big block](screenshots/22-chevy-454.png)
+
 **Dyno chart: three pulls on the V8 (stock, supercharged, 2-barrel carb)**
 
 ![Dyno chart](screenshots/21-dyno-chart.png)
@@ -73,6 +77,7 @@ Works on desktop and phone. No install needed. Turn your sound on. Tap **Full sc
 | F1 V6 turbo hybrid (ERS) | 1.6 L | 840 hp + 160 hp electric | 15,000 rpm |
 | Ford flathead V8 (1949, side valves) | 239 cu in (3.9 L) | 100 hp | 3,800 rpm |
 | GM 6.2 L diesel V8 (1984, glow plugs) | 6.2 L | 130 hp, 240 lb-ft | 3,600 rpm |
+| Chevy 454 big block (big cam, 4-barrel) | 454 cu in (7.4 L) | 525 hp | 6,600 rpm |
 | Briggs & Stratton V-twin (air-cooled) | 724 cc | 25 hp, 43 lb-ft | governed 3,600 rpm |
 
 ## What it does
@@ -87,10 +92,12 @@ Works on desktop and phone. No install needed. Turn your sound on. Tap **Full sc
 - **Tailpipe flames:** pops and flames on the rev limiter, on lift-off at high rpm, on misfires, and when there's raw fuel in the intake. Black smoke when it runs rich.
 - **F1 V6 turbo hybrid:** 1.6 L, 15,000 rpm, 4,000 rpm idle and about 1,000 hp combined. The green MGU-K motor adds about 160 hp of electric boost above 85% throttle and recharges the ERS battery when you lift off. The battery on the floor shows its charge, and there's an ERS battery gauge.
 - **Ford flathead V8:** the classic 1949 239 cu in side-valve V8. Its valves sit in the block beside each cylinder and open *upward*, pushed by lifters on a single camshaft in the middle of the V. It has flat heads with the spark plugs on top, a 2-barrel carb with an oil-bath air cleaner, a distributor and a generator, and the exhaust exits out the side of the block. It idles at 450 rpm with the classic burble, makes 100 hp, and runs hot like the real ones (watch the coolant gauge on a long pull).
+- **Each engine's real kind of valvetrain, moving in time with the pistons and spark:** double overhead cams with 4 valves per cylinder on the inline-6, flat-plane V8, boxer and V12 (finger followers or buckets, chain or belt drive), gear-driven cams with compressed-air valve springs on the F1 V6, pushrods and rockers on the V16 (with valve bridges), GM diesel, Briggs and 454, side valves on the flathead, and no valves at all on the Wankel.
+- **Chevy 454 big block:** a hot-rodded 7.4 L V8 with a big cam. One camshaft in the block works lifters, pushrods and rocker arms you can watch move, under orange valve covers. It fires in the real 1-8-4-3-6-5-7-2 order and has a 4-barrel carb whose rear barrels open above 60% throttle. The cam makes it chop and shake at idle, then smooth out as it revs.
 - **GM 6.2 L diesel V8:** the naturally aspirated 1980s Chevy/GMC pickup and Humvee diesel. It has glow plugs (hold the key at ON until WAIT goes out when it's cold), a mechanical injection pump at the front of the V with steel lines running to each injector, and diesel clatter that's louder when cold. It blows black smoke at full throttle and white smoke when cold. It makes 130 hp and 240 lb-ft, with a governor at 3,600 rpm.
 - **Induction choices** (any gas engine): **Stock**, **1-barrel carb** (smooth but chokes the engine at high rpm, about half the top-end power), **2-barrel carb** (good all-round), **4-barrel carb** (the rear secondaries open above 60% throttle for a little extra top end), or a belt-driven **Roots supercharger** (up to 9 psi with that classic whine; on the V8 it goes from about 670 to about 1,000 hp). The carbs have butterflies that move with the throttle under a see-through chrome air cleaner, and the blower shows its spinning rotors and drive belt. Diesels can run Stock or the supercharger. Press **C** to cycle.
 - **Briggs & Stratton 25 hp V-twin:** an air-cooled 724 cc V-twin like the ones on riding mowers. It has finned cylinders, a flywheel cooling fan under a yellow shroud, a canister air filter, and the uneven *potato-potato* V-twin firing (270°/450°). The throttle lever works like the real speed control: it sets the governed speed, from 1,750 rpm idle to 3,600 rpm, and the governor opens the throttle to hold that speed as you add load. Being air-cooled, it shows **cylinder head temperature** (red line 420°F) instead of coolant temperature.
-- **NOS:** hold the NOS button (or **N**) above 60% throttle for a nitrous shot. There's a blue bottle with a feed line and a fogging nozzle on the intake. Bottle pressure follows the cell temperature (weak when cold, strong when hot). It adds big power but doubles engine strain, so hold it too long and it melts a piston. Refill with **R**.
+- **Optional nitrous kit:** engines come without nitrous. Pick **Nitrous kit** (or press **I**) to fit the bottle, then hold the NOS button (or **N**) above 60% throttle for a nitrous shot. There's a blue bottle with a feed line and a fogging nozzle on the intake. Bottle pressure follows the cell temperature (weak when cold, strong when hot). It adds big power but doubles engine strain, so hold it too long and it melts a piston. Refill with **R**.
 - **Raw fuel dump:** hold the button (or **G**) to spray raw fuel into the intake. A little makes it flare, a lot floods it and fouls the plugs. On the diesel it can cause a **runaway** that over-revs and destroys the engine.
 - **2,500 lb inertia drum:** connected through the transmission. The clutch slips and then locks up. Drum speed (mph) and drum power are measured like a real inertia dyno.
 - **Dyno load:** choose the **2,500 lb inertia drum** or a **hydraulic pump absorber**. The pump has a load valve with a handwheel, a pressure hose, an oil cooler with a spinning fan and a reservoir, with flow you can see moving through the hoses. Close the valve to raise pressure and load the engine. Gauges show hydraulic pressure, flow (gpm), oil temperature and absorbed power.
@@ -100,7 +107,8 @@ Works on desktop and phone. No install needed. Turn your sound on. Tap **Full sc
 - **Lubrication you can see:** oil pump and pickup, main oil gallery, main bearing feeds, and piston-cooling oil jets spraying under each piston. They follow the live oil pressure.
 - **Dyno instruments:** engine speed, torque, power, boost, air-fuel ratio, exhaust temperature, oil pressure, oil temperature, coolant temperature, intake air temperature, fuel flow, drum speed, drum power, ERS battery, NOS bottle pressure and test-cell temperature, plus the SAE J1349 correction factor
 - **Ways to break it:** too long at full throttle, running out of oil, overheating, over-revving or a diesel runaway. There's a rebuild button.
-- Engine sound made live from the rpm, plus slow motion (1/10 and 1/100 speed) and camera presets
+- **Realistic engine sound, made live:** every cylinder fires its own exhaust pulse at its real crank angle into its own bank's pipe, so each engine has its own voice: V12 howl, boxer rumble, lumpy rotary idle, diesel knock, the flathead's burble and the Briggs *potato-potato*. Also starter whine, valvetrain, intake roar, turbo whistle and blow-off, supercharger whine, limiter stutter, exhaust pops and nitrous hiss. There's a volume slider.
+- Slow motion (1/10 and 1/100 speed) and camera presets
 
 ## Controls
 
@@ -121,7 +129,8 @@ Drag to orbit, pinch or scroll to zoom. Everything also has an on-screen button.
 | C | Cycle induction: stock / 1-, 2-, 4-barrel carb / supercharger |
 | X | Start / stop a dyno pull |
 | − / = | Hydraulic pump load valve −/+ 10% |
-| N | Hold for NOS |
+| I | Fit / remove the nitrous kit |
+| N | Hold for NOS (needs the kit) |
 | R | Refill the NOS bottle |
 | G | Hold to dump raw fuel into the intake |
 | P | Glow plugs (diesel) |

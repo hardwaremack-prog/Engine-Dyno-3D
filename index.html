@@ -89,13 +89,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pw);outline-off
 </head>
 <body>
 <main>
-  <h1>Engine dyno <small style="font:600 14px Barlow,sans-serif;color:var(--mute);vertical-align:middle">version 3.0 · Nov 26</small></h1>
+  <h1>Engine dyno <small style="font:600 14px Barlow,sans-serif;color:var(--mute);vertical-align:middle">version 3.1 · Dec 19</small></h1>
   <p>Made by Adam David Phillips. Drag to orbit, pinch or scroll to zoom. Everything also works from a keyboard (see Keyboard keys).</p>
   <details id="keysD"><summary>Keyboard keys</summary>
   <div id="keys" aria-label="Keyboard controls">
     <div><kbd>K</kbd>Hold ignition key to START</div><div><kbd>E</kbd>Auto start / stop / rebuild</div><div><kbd>↑</kbd><kbd>↓</kbd>Throttle lever up / down</div><div><kbd>L</kbd>Throttle lever to idle</div><div><kbd>Space</kbd>Hold to rev</div>
     <div><kbd>S</kbd><kbd>Shift+S</kbd>Shift up / down</div><div><kbd>1</kbd>–<kbd>5</kbd><kbd>0</kbd>Pick gear / neutral</div><div><kbd>T</kbd>Manual / CVT / 10-speed auto</div><div><kbd>D</kbd>Drive (CVT or auto)</div><div><kbd>B</kbd>Drum or hydraulic pump load</div><div><kbd>C</kbd>Carb / supercharger choice</div><div><kbd>X</kbd>Dyno pull start / stop</div><div><kbd>−</kbd><kbd>=</kbd>Pump load valve −/+ 10%</div>
-    <div><kbd>N</kbd>Hold for NOS</div><div><kbd>R</kbd>Refill NOS bottle</div><div><kbd>G</kbd>Hold to dump raw fuel</div><div><kbd>P</kbd>Glow plugs (diesel)</div>
+    <div><kbd>I</kbd>Fit / remove nitrous kit</div><div><kbd>N</kbd>Hold for NOS</div><div><kbd>R</kbd>Refill NOS bottle</div><div><kbd>G</kbd>Hold to dump raw fuel</div><div><kbd>P</kbd>Glow plugs (diesel)</div>
     <div><kbd>[</kbd><kbd>]</kbd>Cell temp −/+ 10°F</div><div><kbd>O</kbd>Oil: full / drain</div><div><kbd>V</kbd>Next camera view</div><div><kbd>M</kbd>Slow motion</div>
     <div><kbd>F</kbd>Full screen</div><div><kbd>H</kbd>Hide controls (full screen)</div><div><kbd>Esc</kbd>Exit full screen</div>
   </details>
@@ -141,14 +141,17 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pw);outline-off
   <div id="gauges"></div>
   <div id="sae"></div>
   <section class="ctl">
+    <label>Engine volume: <output id="volv"></output> <input type="range" id="vol" min="0" max="100" value="80"></label>
     <button class="btn alt" id="rev" style="grid-column:1/-1">Hold to rev (or press space)</button>
     <button class="btn gas" id="gas" style="grid-column:1/-1">Hold to dump raw fuel in the intake (or press G)</button>
-    <div class="row c2"><button class="btn nos" id="nos">Hold for NOS (N)</button><button class="btn alt" id="nosR">Refill NOS bottle (R)</button></div>
+    <div class="row c2" id="nosRow" hidden><button class="btn nos" id="nos">Hold for NOS (N)</button><button class="btn alt" id="nosR">Refill NOS bottle (R)</button></div>
     <label>Transmission</label>
     <div class="row c3"><button class="btn alt sel" data-tx="m">5-speed manual</button><button class="btn alt" data-tx="cvt">CVT automatic</button><button class="btn alt" data-tx="at">10-speed automatic</button></div>
     <div class="row c2"><button class="btn alt" id="sdn">Shift down (Shift+S)</button><button class="btn alt" id="sup">Shift up (S)</button></div>
     <label>Induction</label>
     <div class="row c3"><button class="btn alt sel" data-ind="stock">Stock</button><button class="btn alt" data-ind="c1">1-barrel carb</button><button class="btn alt" data-ind="c2">2-barrel carb</button><button class="btn alt" data-ind="c4">4-barrel carb</button><button class="btn alt" data-ind="sc">Supercharger</button></div>
+    <label>Nitrous (optional)</label>
+    <div class="row c2"><button class="btn alt sel" data-nk="0">No nitrous</button><button class="btn alt" data-nk="1">Nitrous kit</button></div>
     <label>Dyno load</label>
     <div class="row c2"><button class="btn alt sel" data-ld="drum">2,500 lb inertia drum</button><button class="btn alt" data-ld="hydro">Hydraulic pump</button></div>
     <label id="lvLab" hidden>Pump load valve: <output id="lvv"></output> <input type="range" id="lv" min="0" max="100" value="40"></label>
@@ -171,63 +174,168 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pw);outline-off
 const $=s=>document.querySelector(s),R2=Math.PI/180,sst=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 const E=[
  {name:'Inline-6 twin turbo',sp:'3.0 L, 640 hp',hp:640,red:7200,idle:850,tqPk:4800,width:3600,boost:26,spool:[2000,3600],lag:.7,rev:1,order:[1,5,3,6,2,4],cycle:720,ppr:3,snd:{p:1.15,odd:.75,cut:2400,vol:1},b:[0],n:6,ph:[0,240,120,120,240,0],tu:2},
- {name:'Flat-plane V8',sp:'5.5 L, 670 hp',hp:670,red:8600,idle:900,tqPk:6800,width:4200,boost:0,rev:1,order:[1,5,4,8,6,3,7,2],cycle:720,ppr:4,snd:{p:.95,odd:.95,cut:3600,vol:.9},b:[-45,45],n:4,ph:[0,90,270,180],tu:0},
+ {name:'Flat-plane V8',sp:'5.5 L, 670 hp',hp:670,red:8600,idle:900,tqPk:6800,width:4200,boost:0,rev:1,order:[1,6,2,8,4,7,3,5],cycle:720,ppr:4,snd:{p:.95,odd:.95,cut:3600,vol:.9},b:[45,-45],n:4,ph:[0,90,270,180],tu:0},
  {name:'Three-rotor Wankel',sp:'2.0 L, 420 hp',hp:420,red:9000,idle:1000,tqPk:6500,width:5000,boost:14,spool:[2500,4500],lag:.6,rev:1.5,order:[1,2,3],cycle:1080,ppr:3,snd:{p:.6,odd:1,cut:5200,vol:.7},b:[0],n:3,rot:1,tu:2},
- {name:'Turbo boxer-four',sp:'2.5 L, 330 hp',hp:330,red:6700,idle:800,tqPk:4200,width:3000,boost:20,spool:[2200,3800],lag:.8,rev:1.1,order:[1,3,2,4],cycle:720,ppr:2,snd:{p:1.25,odd:.6,cut:2000,vol:1},b:[-90,90],n:2,ph:[0,180],flat:1,tu:1},
+ {name:'Turbo boxer-four',sp:'2.5 L, 330 hp',hp:330,red:6700,idle:800,tqPk:4200,width:3000,boost:20,spool:[2200,3800],lag:.8,rev:1.1,order:[1,2,3,4],cycle:720,ppr:2,snd:{p:1.25,odd:.6,cut:2000,vol:1},b:[-90,90],n:2,ph:[0,180],flat:1,tu:1},
  {name:'V12',sp:'6.5 L, 725 hp',hp:725,red:9000,idle:900,tqPk:7000,width:4500,boost:0,rev:.8,order:[1,7,5,11,3,9,6,12,2,8,4,10],cycle:720,ppr:6,snd:{p:.85,odd:.9,cut:4200,vol:.85},b:[-30,30],n:6,ph:[0,240,120,120,240,0],tu:0},
  {name:'V16 turbo diesel',sp:'65 L, 3,000 hp, glow plugs',hp:3000,red:2100,idle:600,tqPk:1400,width:1300,boost:45,spool:[800,1500],lag:1.2,rev:.3,order:[1,9,5,13,3,11,7,15,2,10,6,14,4,12,8,16],cycle:720,ppr:8,snd:{p:.8,odd:1,cut:1100,vol:1.15},b:[-30,30],n:8,ph:[0,90,270,180,180,270,90,0],tu:2,diesel:1},
  {name:'F1 V6 turbo hybrid',sp:'1.6 L, 840 hp + 160 hp ERS, 15,000 rpm',hp:840,red:15000,idle:4000,tqPk:10500,width:7000,boost:40,spool:[6000,9500],lag:.22,rev:2.4,order:[1,4,2,5,3,6],cycle:720,ppr:3,snd:{p:1.05,odd:.8,cut:9000,vol:.95},b:[-45,45],n:3,ph:[0,240,480],tu:1,ers:1,bsfc:.3},
  {name:'Ford flathead V8',sp:'239 cu in (3.9 L), 100 hp, side valves, 1949',hp:100,red:3800,idle:450,tqPk:2000,width:3200,boost:0,rev:.55,order:[1,5,4,8,6,3,7,2],cycle:720,ppr:4,snd:{p:.95,odd:1.15,cut:1300,vol:1},b:[-45,45],n:4,ph:[0,90,270,180],tu:0,flathead:1,hot:25},
- {name:'GM 6.2 L diesel V8',sp:'6.2 L, 130 hp, 240 lb-ft, glow plugs, 1984',hp:130,red:3600,idle:650,tqPk:2000,width:3400,boost:0,rev:.5,order:[1,8,7,2,6,5,4,3],cycle:720,ppr:4,snd:{p:.88,odd:.95,cut:1250,vol:1.05},b:[-45,45],n:4,ph:[0,90,270,180],tu:0,diesel:1,ipump:1},
- {name:'Briggs & Stratton V-twin',sp:'724 cc, 25 hp, air-cooled, governed 3,600 rpm',hp:25,red:3600,idle:1750,tqPk:2600,width:2600,boost:0,rev:6,order:[1,2],cycle:720,ppr:.5,snd:{p:.72,odd:1,cut:1700,vol:.9},b:[-45,45],n:1,ph:[0],tu:0,air:1,gov:1,bs:1,fireAt:[0,270]}
+ {name:'GM 6.2 L diesel V8',sp:'6.2 L, 130 hp, 240 lb-ft, glow plugs, 1984',hp:130,red:3600,idle:650,tqPk:2000,width:3400,boost:0,rev:.5,order:[1,8,4,5,7,3,6,2],cycle:720,ppr:4,snd:{p:.88,odd:.95,cut:1250,vol:1.05},b:[45,-45],n:4,ph:[0,90,270,180],tu:0,diesel:1,ipump:1},
+ {name:'Briggs & Stratton V-twin',sp:'724 cc, 25 hp, air-cooled, governed 3,600 rpm',hp:25,red:3600,idle:1750,tqPk:2600,width:2600,boost:0,rev:6,order:[1,2],cycle:720,ppr:.5,snd:{p:.72,odd:1,cut:1700,vol:.9},b:[45,-45],n:1,ph:[0],tu:0,air:1,gov:1,bs:1,fireAt:[0,270]},
+ /* cylinders 1-4 here are Chevy 1,3,5,7 and 5-8 are 2,4,6,8, so this is the real 1-8-4-3-6-5-7-2 */
+ {name:'Chevy 454 big block',sp:'7.4 L, 525 hp, big cam, 4-barrel',hp:525,red:6600,idle:950,tqPk:4600,width:3900,boost:0,rev:.8,order:[1,8,6,2,7,3,4,5],cycle:720,ppr:4,b:[45,-45],n:4,ph:[0,90,270,180],tu:0,bb:1,cam:1}
 ];
-[[1.9,1.05],[1.5,0],[1.6,1.4],[1,0],[1.95,0],[1.95,0],[1.5,0],[1.15,0],[1.5,0],[1.35,0]].forEach((m,i)=>E[i].im=m);E[1].v4=1;E[5].v4=1;E[6].v4=1;
+[[1.9,1.05],[1.5,0],[1.6,1.4],[1,0],[1.95,0],[1.95,0],[1.5,0],[1.15,0],[1.5,0],[1.35,0],[1.65,0]].forEach((m,i)=>E[i].im=m);
+/* valvetrains, as on the real engines. va: valve lean (deg), ff: finger followers (else bucket tappets), air: pneumatic springs, drv: cam drive */
+[{v4:1,va:10,ff:1,drv:'chain',vt:'double overhead cams, 4 valves per cylinder, finger followers, chain drive'},
+ {v4:1,va:13,ff:1,drv:'chain',vt:'double overhead cams on each bank, 4 valves per cylinder, finger followers, chain drive'},
+ {vt:'none! The rotors open and close ports in the housing, so there are no valves or cams'},
+ {v4:1,va:19,drv:'belt',vt:'double overhead cams on each side, 4 valves per cylinder, bucket tappets, toothed-belt drive'},
+ {v4:1,va:14,drv:'chain',vt:'four overhead cams, 48 valves, bucket tappets, chain drive'},
+ {v4:1,ohv:1,drv:'gear',vt:'one gear-driven cam in the block, pushrods and rockers, each rocker opening two valves through a bridge'},
+ {v4:1,va:10,ff:1,pneu:1,drv:'gear',vt:'gear-driven double overhead cams, 4 valves per cylinder, compressed-air valve springs'},
+ {drv:'gear',vt:'side valves in the block, pushed straight up by one gear-driven cam'},
+ {ohv:1,drv:'chain',vt:'one cam in the block, roller lifters, pushrods and rockers, 2 valves per cylinder'},
+ {ohv:1,drv:'gear',vt:'one gear-driven cam in the crankcase, pushrods and rockers, 2 valves per cylinder'},
+ {ohv:1,cant:1,drv:'chain',vt:'one big cam in the block, solid lifters, pushrods and rockers, 2 canted valves per cylinder'}].forEach((o,i)=>Object.assign(E[i],o));
+const camY=e=>e.flathead?.55:Math.abs(e.b[0])<40?1:.62;
 const tq=(e,r,b)=>{const f=1-((r-e.tqPk)/e.width)**2-.4;return e.k*(.4+(f+Math.sqrt(f*f+.012))/2)*(1+.9*b/14.7)};
 for(const e of E){e.k=1;let m=0,t=0;const bo=r=>e.boost?e.boost*sst(e.spool[0],e.spool[1],r):0;for(let r=Math.min(1000,e.idle);r<=e.red;r+=50){const pw=tq(e,r,bo(r))*r/5252;if(pw>m){m=pw;e.pr=r}t=Math.max(t,tq(e,r,bo(r)))}e.k=e.hp/m;e.tm=t*e.k}
 const AR=[4.70,2.99,2.15,1.80,1.52,1.28,1.00,0.85,0.69,0.64],NI=[11,15,19,22,26],NO=[33,29,25,22,18],GR=NO.map((n,i)=>n/NI[i]),M=.0375,JW=8;
 let cur=E[0],running=false,starting=0,rpm=0,thr=0,prevThr=0,boost=0,cut=false,revHeld=false,va=0,vis=0,gear=0,oil=100,LIM=45,SLO=1,TRPM=0;
 let dead=false,strain=0,shk=0,flash=0,hpNow=0,tqNow=0,foul=[],fs=[],avgF=0,mf=false,ts=0,proj=null,PR=[];
-let gth=0,ind='stock',scB=0,ld='drum',loadV=.4,hydP=0,hydQ=0,hydT=70,atD=false,atG=0,atT=0,shCut=0,keyPos=0,keyHeld=false,crankT=0,crankNeed=1.8,ersSOC=1,ersMode=0,ersHp=0,nosHeld=false,nosOn=false,nosLvl=1,nosP=745,nosMsg=0,tx='m',cvtD=false,cvtR=2.5,Gc=0,fuel=0,gasHeld=false,egt=0,af=0,popQ=0,wRpm=0,wa=0,lk=false,whp=0,lastGear=0,cellT=70,coolT=70,oilT=70,iat=70,op=0,glowT=0,glowH=0,msg='',msgT=0,tflash=0,afr=0,ffl=0,dens=1,CF=1,smokeW=0;
+let gth=0,ind='stock',scB=0,ld='drum',loadV=.4,hydP=0,hydQ=0,hydT=70,atD=false,atG=0,atT=0,shCut=0,keyPos=0,keyHeld=false,crankT=0,crankNeed=1.8,ersSOC=1,ersMode=0,ersHp=0,nosHeld=false,nosOn=false,nosLvl=1,nosP=745,nosMsg=0,nosKit=false,camT=0,tx='m',cvtD=false,cvtR=2.5,Gc=0,fuel=0,gasHeld=false,egt=0,af=0,popQ=0,wRpm=0,wa=0,lk=false,whp=0,lastGear=0,cellT=70,coolT=70,oilT=70,iat=70,op=0,glowT=0,glowH=0,msg='',msgT=0,tflash=0,afr=0,ffl=0,dens=1,CF=1,smokeW=0;
 
 /* ---------- audio ---------- */
-let bw,bwg,AC,o1,o2,filt,gain,wh,whg,sw,swg,noise;
-function setWave(){if(!AC)return;const n=24,re=new Float32Array(n+1),im=new Float32Array(n+1),s=cur.snd;for(let i=1;i<=n;i++)im[i]=(1/Math.pow(i,s.p))*(i%2?1:s.odd);const w=AC.createPeriodicWave(re,im);o1.setPeriodicWave(w);o2.setPeriodicWave(w)}
-function initAudio(){
-  if(AC){AC.resume();return}
-  AC=new(window.AudioContext||window.webkitAudioContext)();
-  const master=AC.createGain();master.gain.value=.5;
-  const sh=AC.createWaveShaper(),cv=new Float32Array(256);for(let i=0;i<256;i++)cv[i]=Math.tanh((i/127.5-1)*2);sh.curve=cv;
-  filt=AC.createBiquadFilter();filt.type='lowpass';filt.Q.value=1.2;
-  gain=AC.createGain();gain.gain.value=0;o1=AC.createOscillator();o2=AC.createOscillator();
-  o1.connect(gain);o2.connect(gain);gain.connect(sh);sh.connect(filt);filt.connect(master);master.connect(AC.destination);
-  wh=AC.createOscillator();whg=AC.createGain();whg.gain.value=0;wh.connect(whg);whg.connect(master);
-  sw=AC.createOscillator();sw.type='sawtooth';swg=AC.createGain();swg.gain.value=0;sw.connect(swg);swg.connect(master);
-  bw=AC.createOscillator();bw.type='triangle';bwg=AC.createGain();bwg.gain.value=0;bw.connect(bwg);bwg.connect(master);bw.start();
-  o1.start();o2.start();wh.start();sw.start();
-  noise=AC.createBuffer(1,AC.sampleRate*.6,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  setWave();
+/* Engine sound: every cylinder fires its own exhaust pulse at its real crank angle, into its own bank's pipe.
+   The pipe is a simple waveguide (pulses bounce off the open end), then tailpipe, intake, valvetrain, diesel knock, turbo and blower are added. */
+function EngineDSP(sr){
+  const TAU=6.283185307,clamp=(x,a,b)=>x<a?a:x>b?b:x,N=4096;
+  let C=null,ph=0,cyl=[],pipes=[],rpm=0,thr=0,bf=0,sc=0,ers=0,nos=0,nosN=0,vol=0,wp=0,sp=0,ep=0,crk=0,crkP=0,lim=0,seed=1234567,popE=0,popD=.999,popB=0,flare=0,wasRun=false,wn=0,wl=0,nh=0,nx=0,wait=0,iA=0,iB=0;
+  const P={r:0,run:0,t:0,cut:0,mf:0,st:0,bf:0,tw:2000,sc:0,nos:0,cold:0,ers:0,inh:1};
+  const rnd=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed/2147483648};
+  const reso=(f,q)=>{const w=TAU*f/sr,r=Math.exp(-w/(2*q));return{a:2*r*Math.cos(w),b:-r*r,g:(1-r*r)/2,y1:0,y2:0,x1:0,x2:0}};
+  const ring=(o,x)=>{const y=o.g*(x-o.x2)+o.a*o.y1+o.b*o.y2;o.x2=o.x1;o.x1=x;o.y2=o.y1;o.y1=y;return y};
+  let tick=[reso(3100,9),reso(5200,10)],knk=[reso(950,5),reso(2100,7),reso(3600,8)],intk=reso(300,2.2),tickX=0,knkX=0,knkE=0;
+  function cfg(c){C=c;ph=0;
+    nx=0;wait=0;iA=iB=0;cyl=c.fire.map((a,i)=>({a:a/c.cycle,g:c.grp[i],dl:(c.rl?c.rl[i]:0)*sr/1000,q:-1,x:.3+.4*Math.abs(rnd()),trim:1+rnd()*.07}));
+    pipes=c.len.map((L,i)=>({buf:new Float32Array(N),w:0,n:clamp(2*L/520*sr,8,N-2),lp:0,f1:0,f2:0,hp:0,dc:0,nz:0,d:0,r:0,kd:0,kr:0,pan:c.len.length>1?(i?.62:.38):.5}));
+    intk=reso(c.inf||300,2.2);popE=0}
+  function fire(y,frac){
+    const idle=1-clamp(thr*1.6,0,1),slow=clamp(1-rpm/(C.red*.45),0,1),lope=C.lope*idle*slow;
+    let amp;if(!P.run)amp=rpm>60?.05:0;
+    else if(P.cut||P.mf)amp=.07+(rnd()>.8?.35*Math.abs(rnd()):0);
+    else{const ov=thr<.08&&rpm>C.idle*1.6;amp=(ov?.26:.4+.6*Math.pow(thr,.8)*(.75+.25*clamp(rpm/C.red*1.5,0,1)))*(1+rnd()*(.05+.5*lope));
+      if(lope>.2&&rnd()>1-.35*C.lope)amp*=.35;if(C.cam){y.x=3.68*y.x*(1-y.x);const k=idle*clamp(1.5-rpm/(C.red*.32),0,1);amp*=1+k*(1.75*y.x-1.05)}amp*=1+.18*nos;if(flare>0){amp*=1.35;flare--}}
+    amp*=y.trim;const u=pipes[y.g];
+    const deg=sr*60/(Math.max(rpm,60)*360),td=clamp((C.pw||55)*deg,.00045*sr,.0032*sr),tr=clamp((.34-.18*thr)*.001*sr,.00009*sr,td*.4);
+    u.kd=Math.exp(-1/td);u.kr=Math.exp(-1/tr);const A=amp*C.pg;u.d+=A*Math.exp(-frac/td);u.r+=A*Math.exp(-frac/tr);iA+=1;iB+=1;
+    tickX+=C.mech*(.6+.5*rnd())*(P.run?1:.6);if(C.knock&&P.run&&!P.cut&&!P.mf)knkE=C.knock*(.65+.35*idle+.5*P.cold)*(1+.35*rnd());}
+  function render(L,R,n){
+    if(!C){L.fill(0);R.fill(0);return}
+    const ks=1-Math.exp(-1/(.018*sr)),kf=1-Math.exp(-1/(.03*sr)),G=pipes.length;
+    const cut=clamp(C.lo+(C.hi-C.lo)*(.45+.55*thr)*(.5+.5*clamp(P.r/C.red,0,1)),200,sr*.4),kl=1-Math.exp(-TAU*cut/sr),khp=1-Math.exp(-TAU*(C.hp||75)/sr),kw=1-Math.exp(-TAU*C.wall/sr);
+    const drive=1+C.drv*(.25+.75*thr),kn=Math.exp(-1/(.0022*sr));
+    if(P.run&&!wasRun)flare=cyl.length*3;wasRun=!!P.run;
+        const id=sr*60/Math.max(rpm,60)*.16,kia=Math.exp(-1/id),kib=Math.exp(-2.5/id);
+    for(let i=0;i<n;i++){
+      rpm+=(P.r-rpm)*ks;thr+=(P.t-thr)*kf;bf+=(P.bf-bf)*kf;sc+=(P.sc-sc)*kf;ers+=(P.ers-ers)*kf;nos+=(P.nos-nos)*kf;crk+=((P.st?1:0)-crk)*ks;
+      const comp=crk>.005?.5+.5*Math.cos(TAU*ph*cyl.length):0,o=ph,dp=rpm*360/(60*sr*C.cycle)*(1-.3*crk*comp);ph+=dp;
+      /* which cylinder is next to fire? */
+      for(let z=0;z<4&&dp>0;z++){if(nx>=cyl.length){if(ph<1)break;ph-=1;nx=0}const y=cyl[nx];if(ph<y.a)break;const fr=Math.min(1,(ph-y.a)/dp);nx++;if(y.dl>0){if(y.q<0)wait++;y.q=y.dl-fr}else fire(y,fr)}
+      if(wait)for(let k=0;k<cyl.length;k++){const y=cyl[k];if(y.q>=0){y.q-=1;if(y.q<0){wait--;fire(y,Math.min(1,-y.q))}}}
+      iA*=kia;iB*=kib;const ink=iA-iB;
+      const w=rnd();let sl=0,srr=0;
+      if(popE>.0005){popE*=popD;popB+=(w-popB)*.35}else popE=0;
+      const pp=popE*(popB*1.6+.5);
+      for(let g=0;g<G;g++){const q=pipes[g];q.d*=q.kd;q.r*=q.kr;
+        /* turbulence rides on the pulse: that is the rasp */
+        q.nz+=(w-q.nz)*.27;let x=(q.d-q.r)*(1+C.rasp*(.4+.6*thr)*q.nz*1.7)+(g===((popN)%G)?pp:pp*.25);
+        let rp=q.w-q.n;if(rp<0)rp+=N;const i0=rp|0,ff=rp-i0,d=q.buf[i0]*(1-ff)+q.buf[(i0+1)%N]*ff;
+        q.lp+=(d-q.lp)*kw;const s=x-C.refl*q.lp;q.buf[q.w]=s;q.w=(q.w+1)%N;
+        q.dc+=(s-q.dc)*khp;let v=s-q.dc;                     /* no DC */
+        q.hp+=(v-q.hp)*.12;v=v*.75+(v-q.hp)*C.edge;            /* open tailpipe radiates the sharp part best */
+        v=Math.tanh(v*drive)/Math.pow(drive,.65);
+        q.f1+=(v-q.f1)*kl;q.f2+=(q.f1-q.f2)*kl;v=q.f1*.45+q.f2*.55;
+        sl+=v*(1-q.pan);srr+=v*q.pan}
+      let m=0;
+      /* intake honk */
+      m+=ring(intk,ink*(1+.5*w))*C.intake*P.inh*thr*thr*clamp(rpm/C.red*2,0,1);
+      /* valvetrain */
+      const tx=tickX*w;tickX*=.94;m+=(ring(tick[0],tx)+ring(tick[1],tx)*.7)*.5*(.6+.4*clamp(rpm/C.red,0,1));
+      /* diesel combustion knock */
+      if(knkE>.0004){knkE*=kn;const kx=knkE*w;m+=ring(knk[0],kx)*1.5+ring(knk[1],kx)*1.2+ring(knk[2],kx)*.8}else{m+=ring(knk[0],0)+ring(knk[1],0)+ring(knk[2],0)}
+      /* turbo: compressor whistle and air rush */
+      if(bf>.01){wp+=P.tw*(1+.004*wl)/sr;wp-=wp|0;wl+=(w-wl)*.002;wn+=(w-wn)*.5;m+=Math.pow(bf,1.5)*(Math.sin(TAU*wp)*.015+(w-wn)*.03)*(C.tb||1)}
+      /* Roots blower: lobe whine */
+      if(sc>.005){sp+=rpm/60*10.8/sr;sp-=sp|0;const a=TAU*sp;m+=sc*(.05*Math.sin(a)+.035*Math.sin(2*a+.4)+.018*Math.sin(3*a)+.008*Math.sin(5*a))}
+      /* F1 electric motor */
+      if(ers>.01){ep+=(900+rpm*.32)/sr;ep-=ep|0;m+=ers*.022*(Math.sin(TAU*ep)+.4*Math.sin(2*TAU*ep))}
+      /* nitrous: hiss from the nozzle */
+      if(nos>.005){nh+=(w-nh)*.4;m+=nos*(w-nh)*.085}
+      /* starter: 130-tooth ring gear whine, dragging on each compression */
+      if(crk>.005){crkP+=rpm*(1-.16*comp)*130/60/sr;crkP-=crkP|0;const a=TAU*crkP;m+=crk*(.75+.5*(1-comp))*(.05*Math.sin(a)+.04*Math.sin(2*a)+.03*Math.sin(3*a)+.015*Math.sin(5*a)+.02*w*(1-comp))}
+      const V=C.vol;L[i]=Math.tanh((sl*1.25*V+m)*1.1);R[i]=Math.tanh((srr*1.25*V+m)*1.1)}
+  }
+  let popN=0;
+  return{cfg,render,set(o){Object.assign(P,o)},pop(b){popN++;popE=Math.max(popE,b?2.6:1.1);popD=Math.exp(-1/((b?.03:.011)*sr))}};
 }
-function puff(hz,v,d){if(!AC)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;f.type='highpass';f.frequency.value=hz;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f);f.connect(g);g.connect(AC.destination);s.start()}
-function pop(big){if(!AC)return;puff(big?250:800,big?.7:.35,big?.22:.08);if(big){const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(90,t);o.frequency.exponentialRampToValueAtTime(35,t+.2);g.gain.setValueAtTime(.6,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+.3)}}
+/* sound recipe per engine. g: which pipe each firing goes to, len: pipe lengths (m), rl: extra header length per firing (ms) */
+const SND=[
+ {g:[0,1,0,1,0,1],len:[2.3,2.45],lo:420,hi:4300,drv:1.6,refl:.5,wall:1700,rasp:.55,edge:1.1,mech:.18,intake:.25,lope:.12},
+ {g:[0,1,0,1,0,1,0,1],len:[1.75,1.85],lo:500,hi:7500,drv:2.2,refl:.62,wall:3200,rasp:.5,edge:1.9,mech:.22,intake:.9,inf:420,lope:.12},
+ {g:[0,0,0],len:[1.5],fire:[0,120,240],cycle:360,lo:600,hi:8500,drv:3,refl:.68,wall:3600,rasp:.95,edge:2.1,mech:.072,intake:.3,lope:.9,pw:40},
+ {g:[0,0,0,0],len:[2.6],rl:[0,0,5.2,5.2],lo:330,hi:3300,drv:1.5,refl:.55,wall:1500,rasp:.45,edge:.8,mech:.18,intake:.2,lope:.2},
+ {g:[0,1,0,1,0,1,0,1,0,1,0,1],len:[1.45,1.5],lo:550,hi:8500,drv:1.9,refl:.6,wall:3800,rasp:.35,edge:2,mech:.18,intake:.8,inf:480,lope:.05},
+ {g:[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1],len:[4.6,4.9],lo:300,hi:2100,drv:1.7,refl:.5,wall:900,rasp:.6,edge:.6,mech:.29,intake:.15,lope:.05,knock:.75,hp:32,tb:1.4},
+ {g:[0,0,0,0,0,0],len:[1.15],lo:900,hi:9500,drv:2.2,refl:.45,wall:3600,rasp:.6,edge:1.8,mech:.14,intake:.3,lope:.05,tb:1.3},
+ {g:null,len:[3.1,3.5],lo:300,hi:2500,drv:1.3,refl:.6,wall:1300,rasp:.4,edge:.6,mech:.22,intake:.6,inf:210,lope:.4,hp:40},
+ {g:null,len:[3.2,3.4],lo:320,hi:2300,drv:1.4,refl:.52,wall:1100,rasp:.5,edge:.7,mech:.25,intake:.3,inf:220,lope:.1,knock:.85,hp:40},
+ {g:[0,0],len:[.75],rl:[0,.6],lo:480,hi:3000,drv:1.6,refl:.5,wall:1800,rasp:.6,edge:.9,mech:.4,intake:.5,inf:260,lope:.15},
+ {g:null,len:[2.5,2.7],lo:430,hi:4300,drv:2.3,refl:.62,wall:1900,rasp:.6,edge:1,mech:.3,intake:1,inf:240,lope:.25,cam:1,hp:50}
+];
+const VOL=[1.9,1.05,1.25,2.2,1,1.8,1.3,1.7,1.5,2.4,1.5];
+function sndCfg(e){const i=E.indexOf(e),s=SND[i],n=e.order.length;
+  return Object.assign({},s,{fire:s.fire||e.fireAt||e.order.map((_,k)=>k*e.cycle/n),cycle:s.cycle||e.cycle,grp:s.g||e.order.map(c=>c>n/2?1:0),red:e.red,idle:e.idle,vol:VOL[i],pg:Math.min(1.1,2.6/Math.sqrt(n+1))})}
+let AC,out,amp,eng=null,noise,vol=.8;try{const v=parseFloat(localStorage.getItem('dynoVol'));if(v>=0&&v<=1)vol=v}catch(_){}
+const snd=m=>{if(eng)eng(m)};
+function setSnd(){snd({c:sndCfg(cur)})}
+function initAudio(){
+  if(AC){if(AC.state!=='running')AC.resume();return}
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(_){}   /* iPhone: play even with the ring switch on silent */
+  AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume();
+  out=AC.createGain();out.gain.value=vol*vol*1.4;
+  const cmp=AC.createDynamicsCompressor();cmp.threshold.value=-22;cmp.knee.value=12;cmp.ratio.value=3;cmp.attack.value=.004;cmp.release.value=.18;cmp.connect(out);out.connect(AC.destination);
+  amp=AC.createGain();amp.gain.value=.8;amp.connect(cmp);
+  /* concrete test cell: short, dark echo */
+  const L=AC.sampleRate*.45|0,ir=AC.createBuffer(2,L,AC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let y=0;for(let i=0;i<L;i++){y+=((Math.random()*2-1)-y)*.35;d[i]=i<AC.sampleRate*.006?0:y*Math.exp(-i/(AC.sampleRate*.085))}}
+  const rv=AC.createConvolver(),rg=AC.createGain();rv.buffer=ir;rg.gain.value=.22;amp.connect(rv);rv.connect(rg);rg.connect(cmp);
+  noise=AC.createBuffer(1,AC.sampleRate*.6,AC.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const route=(D,m)=>{if(m.c)D.cfg(m.c);else if('p'in m)D.pop(m.p);else D.set(m)};
+  const plain=()=>{if(eng)return;const D=EngineDSP(AC.sampleRate),n=AC.createScriptProcessor(2048,0,2);n.onaudioprocess=e=>D.render(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1),2048);n.connect(amp);AC._n=n;eng=m=>route(D,m);setSnd()};
+  if(!AC.audioWorklet||!window.AudioWorkletNode){plain();return}
+  const src=EngineDSP.toString()+';const route='+route.toString()+";registerProcessor('engine-dyno',class extends AudioWorkletProcessor{constructor(){super();this.d=EngineDSP(sampleRate);this.port.onmessage=e=>route(this.d,e.data)}process(i,o){const a=o[0];this.d.render(a[0],a[1],a[0].length);return true}})";
+  const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
+  AC.audioWorklet.addModule(url).then(()=>{const n=new AudioWorkletNode(AC,'engine-dyno',{numberOfInputs:0,outputChannelCount:[2]});n.connect(amp);eng=m=>n.port.postMessage(m);setSnd()}).catch(plain);
+}
+/* phones only unlock sound on a finished tap, and the engine should not drone on in a hidden tab */
+['pointerup','touchend','click'].forEach(t=>addEventListener(t,()=>{if(AC&&AC.state!=='running'&&!document.hidden)AC.resume()},true));
+document.addEventListener('visibilitychange',()=>{if(AC)document.hidden?AC.suspend():AC.resume()});
+function puff(hz,v,d){if(!AC)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;f.type='highpass';f.frequency.value=hz;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(f);f.connect(g);g.connect(amp);s.start()}
+/* blow-off valve: a whoosh that flutters as it closes */
+function bov(v){if(!AC)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise;f.type='bandpass';f.Q.value=.9;f.frequency.setValueAtTime(4200,t);f.frequency.exponentialRampToValueAtTime(1300,t+.4);g.gain.setValueAtTime(v,t);for(let i=1;i<9;i++){g.gain.linearRampToValueAtTime(v*(1-i/9)*(i%2?.35:1),t+i*.045)}g.gain.linearRampToValueAtTime(0,t+.45);s.connect(f);f.connect(g);g.connect(amp);s.start()}
+function pop(big){snd({p:big?1:0})}
 function boom(){
   const t=AC.currentTime,s=AC.createBufferSource(),lp=AC.createBiquadFilter(),g=AC.createGain();
   s.buffer=noise;s.loop=true;lp.type='lowpass';lp.frequency.setValueAtTime(2500,t);lp.frequency.exponentialRampToValueAtTime(120,t+1.8);
-  g.gain.setValueAtTime(1.1,t);g.gain.exponentialRampToValueAtTime(.001,t+2);s.connect(lp);lp.connect(g);g.connect(AC.destination);s.start();s.stop(t+2.1);
+  g.gain.setValueAtTime(1.1,t);g.gain.exponentialRampToValueAtTime(.001,t+2);s.connect(lp);lp.connect(g);g.connect(amp);s.start();s.stop(t+2.1);
   const o=AC.createOscillator(),og=AC.createGain();o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(30,t+.8);
-  og.gain.setValueAtTime(1,t);og.gain.exponentialRampToValueAtTime(.001,t+1);o.connect(og);og.connect(AC.destination);o.start();o.stop(t+1.1);
+  og.gain.setValueAtTime(1,t);og.gain.exponentialRampToValueAtTime(.001,t+1);o.connect(og);og.connect(amp);o.start();o.stop(t+1.1);
 }
 function audio(){
-  if(!AC)return;
-  const t=AC.currentTime,e=cur,f=Math.max(1,rpm/60*e.ppr),jit=(Math.random()-.5)*.012*(1-thr);
-  o1.frequency.setTargetAtTime(f*(1+jit),t,.02);o2.frequency.setTargetAtTime(f*1.004,t,.02);
-  filt.frequency.setTargetAtTime(e.snd.cut*(.35+.9*(rpm/e.red)*(.4+.6*thr)),t,.04);
-  gain.gain.setTargetAtTime(running?(.12+.5*thr)*.5*e.snd.vol*(cut?.35:1)*(mf?.1:1)*(oil<4?1.2:1):0,t,.03);
-  if(mf&&Math.random()<.2)puff(400,.3,.15);
-  if(e.diesel&&running&&Math.random()<.55)puff(2600,.035+.03*thr+(coolT<100?.03:0),.025);
-  const bf=e.boost?boost/e.boost:0;
-  wh.frequency.setTargetAtTime(1500+bf*2600+rpm*.1*(e.diesel?3:1),t,.05);whg.gain.setTargetAtTime(running?Math.pow(bf,1.5)*.035:0,t,.05);
-  bw.frequency.setTargetAtTime(80+rpm*.18,t,.05);bwg.gain.setTargetAtTime(running&&ind==='sc'?.012+.03*scB/9:0,t,.05);
-  sw.frequency.setTargetAtTime(160+rpm*.6,t,.05);swg.gain.setTargetAtTime(starting>0?.05:0,t,.05);
+  if(!eng)return;const e=cur,q=e.boost?Math.min(1,boost/e.boost):0;
+  snd({r:rpm,run:running&&!dead?1:0,t:e.gov?gth:thr,cut:cut||shCut>0?1:0,mf:mf?1:0,st:starting>0?1:0,bf:running?q:0,tw:1300+q*2600+rpm*.08*(e.diesel?3:1),sc:ind==='sc'&&running?.25+.75*scB/9:0,nos:nosOn?1:0,cold:Math.min(1,Math.max(0,(150-coolT)/150)),ers:ersMode>0?1:ersMode<0?.5:0,inh:ind==='stock'?(e.bb?1.5:1):ind==='sc'?.6:1.8});
 }
 
 /* ---------- simulation ---------- */
@@ -270,14 +378,14 @@ function step(dt){
   const opT=(rpm<30||oil<4)?0:Math.min(100,(10+60*Math.sqrt(rpm/e.red))*visc)*Math.min(1,oil/45);op+=(opT-op)*Math.min(1,dt*4);
   /* nitrous */
   nosP=nosLvl>0?Math.min(1300,745*Math.exp(.0129*(cellT-70))):0;const nEff=Math.min(1.25,Math.max(.25,nosP/900));
-  nosOn=nosHeld&&running&&!dead&&nosLvl>0&&thr>.6;if(nosOn)nosLvl=Math.max(0,nosLvl-dt/20);
-  if(nosHeld&&!nosOn&&nosMsg<=0){nosMsg=3;say(nosLvl<=0?'The NOS bottle is empty. Refill it (R).':!running?'Start the engine first.':'NOS only arms above 60% throttle.',3)}nosMsg-=dt;if(!nosHeld)nosMsg=0;
+  nosOn=nosKit&&nosHeld&&running&&!dead&&nosLvl>0&&thr>.6;if(nosOn)nosLvl=Math.max(0,nosLvl-dt/20);
+  if(nosHeld&&!nosOn&&nosMsg<=0){nosMsg=3;say(!nosKit?'No nitrous kit on this engine. Pick Nitrous kit (I) to fit one.':nosLvl<=0?'The NOS bottle is empty. Refill it (R).':!running?'Start the engine first.':'NOS only arms above 60% throttle.',3)}nosMsg-=dt;if(!nosHeld)nosMsg=0;
   if(nosOn)iat-=40*nEff;
   /* turbo */
   scB=ind==='sc'&&running&&!dead?9*sst(.08*e.red,.45*e.red,rpm)*(.35+.65*thr):0;
   const bt=running&&e.boost?e.boost*thr*sst(e.spool[0],e.spool[1],rpm):0;
   boost+=(bt-boost)*(1-Math.exp(-dt/(bt>boost?e.lag:.25)));
-  if(e.boost&&prevThr>.4&&thr<.4&&tg<.15&&boost>6&&running&&!e.diesel)puff(2500,.22,.45);
+  if(e.boost&&prevThr>.4&&thr<.4&&tg<.15&&boost>6&&running&&!e.diesel)bov(.3);
   const fric=e.k*(.12+.3*rpm/e.red)*(1-.5*thr)*coldF,K=9*e.rev;let T=0,T0=0;
   let atS=0;if(tx==='at'&&atD){atT-=dt;const up=e.idle+(e.pr*.97-e.idle)*(.28+.72*Math.min(1,thr)),lo=e.idle*1.2;atS=lo+(e.pr*.72-lo)*Math.min(1,thr*1.1);
     if(atT<=0){if(atG<9&&lk&&rpm>up){atG++;atT=.5;shCut=.15}else if(atG>0&&wRpm*AR[atG-1]<up*.82&&rpm<up*.62&&(thr>.3||rpm<e.idle*1.3)){atG--;atT=.5}}}
@@ -311,6 +419,7 @@ function step(dt){
       rpm=Math.max(0,rpm)}
     else{rpm=Math.max(0,rpm+(T-fric)*K*dt);lk=false}
   }
+  if(e.cam&&running&&!dead&&thr<.1&&rpm<e.idle*1.4)rpm+=dt*(420*Math.sin(camT+=dt*17)+260*Math.sin(camT*.43)+900*(Math.random()-.5));
   if(!coupled)wRpm=Math.max(0,wRpm-wdrag*K/JWe*dt);
   if(ld==='hydro')whp=Math.max(0,(wdrag-e.k*.01)*wRpm/5252);
   hydT+=((cellT+(ld==='hydro'?whp*.15:0))-hydT)*Math.min(1,dt*.05);
@@ -332,7 +441,7 @@ function step(dt){
   ffl=running?Math.max(0,hpNow-ersHp)*(e.bsfc||(e.diesel?.35:.5))*(nosOn?.8:1)+e.hp*.012+fuel*e.hp*.15:0;
   if(running&&!dead){const hot=coolT>(e.air?430:245);if((e.gov?gth:thr)>.8||oil<4||hot)strain+=dt*(hot?1.3:1)*(nosOn?2.2:1);else strain=Math.max(0,strain-dt*1.5);if(strain>=LIM)blow(nosOn?'Too much NOS! It melted a piston.':oil<4?'Seized: no oil.':hot?'Overheated and blew a head gasket.':'Blown up from too long at full throttle.')}
   else if(!dead)strain=Math.max(0,strain-dt*1.5);
-  shk=dead?shk*Math.exp(-dt*3):(strain>LIM*.6?(strain/LIM-.6)*5:0);flash=Math.max(0,flash-dt*2.5);
+  shk=dead?shk*Math.exp(-dt*3):(strain>LIM*.6?(strain/LIM-.6)*5:0)+(e.cam&&running?.35*(1-sst(e.idle,e.idle*2.2,rpm)):0);flash=Math.max(0,flash-dt*2.5);
 }
 
 /* ---------- 3D ---------- */
@@ -373,7 +482,7 @@ function wheelLabel(){const c=document.createElement('canvas');c.width=c.height=
   x.fillStyle='#ffd23a';x.font='bold 56px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('2,500 LB',0,-178);x.fillStyle='#e8edf0';x.font='bold 36px sans-serif';x.fillText('INERTIA DRUM',0,180);
   x.fillStyle='#ff2d6f';x.fillRect(-12,-235,24,52);const t=new THREE.CanvasTexture(c);return new THREE.MeshStandardMaterial({map:t,transparent:true,metalness:.3,roughness:.5,depthWrite:false})}
 let G=new THREE.Group(),P=[],RT=[],TB=[],GI=[],GO=[],CP=[],BF,HM,oilM,fw,pn,osh,sh2,bn,W,sa=0,ssp=0,hit=0;
-let FINM,BSF,FHC,IND={},DRG,HY,HDM,ATG,ERSM,ERSG,ERSB,ERSF,NZ,NJ,NOSL,CV,HOTP,HOTH,ALU,OILM,DOTM,FLOW=[],TAIL=[],JETS=[],BRG=[],INJ,JET,home={x:1,d:15},TC={},OC=V3(0,0,0),WC=V3(0,0,0);
+let FINM,BSF,FHC,IND={},DRG,HY,HDM,ATG,ERSM,ERSG,ERSB,ERSF,NZ,NJ,NOSL,NOSG,FHCF=[],CDR=[],CV,HOTP,HOTH,ALU,OILM,DOTM,FLOW=[],TAIL=[],JETS=[],BRG=[],INJ,JET,home={x:1,d:15},TC={},OC=V3(0,0,0),WC=V3(0,0,0);
 function buildTurbo(T,s){
   const g=new THREE.Group();g.position.copy(T);G.add(g);
   g.add(volute(.2,.3,.07,.18,Math.PI/2,HOTH));
@@ -425,7 +534,7 @@ function build3D(){
       const sp=new THREE.Shape();for(let k=0;k<3;k++){const a=k*2.0944+1.5708,x=.85*Math.cos(a),y=.85*Math.sin(a);k?sp.lineTo(x,y):sp.moveTo(x,y)}
       const rg=new THREE.ExtrudeGeometry(sp,{depth:.6,bevelEnabled:false});rg.translate(0,0,-.3);rg.rotateY(Math.PI/2);
       const m=mk(rg,0xc2185b);G.add(m);const pg=plugAt(g,1.45);RT.push({m,x:bx(i),c:i+1,pl:pg.pl,fl:pg.fl})}
-  }else e.b.forEach((a0,k)=>{const a=a0*R2,xo=n===1?(k?.2:-.2):0;const bg=new THREE.Group();bg.rotation.x=a;G.add(bg);const sIn=-(Math.sign(a)||1);if(!e.flathead)[-.3,.3].forEach(z=>{const s=mk(new THREE.CylinderGeometry(.07,.07,len,12),0x888899);s.rotation.z=Math.PI/2;s.position.set(0,2.75,z);bg.add(s)});for(let i=0;i<n;i++){
+  }else e.b.forEach((a0,k)=>{const a=a0*R2,xo=n===1?(k?.2:-.2):0;const bg=new THREE.Group();bg.rotation.x=a;G.add(bg);const sIn=-(Math.sign(a)||1);const tl0=(e.va||0)*R2,cz=.2+1.03*Math.sin(tl0),cyy=1.72+1.03*Math.cos(tl0);if(!e.flathead&&!e.ohv)[-cz,cz].forEach(z=>{const s=mk(new THREE.CylinderGeometry(.07,.07,len,12),0x888899);s.rotation.z=Math.PI/2;s.position.set(0,cyy,z);bg.add(s)});for(let i=0;i<n;i++){
     const g=new THREE.Group();g.position.x=(bx(i)+xo);g.rotation.x=a;G.add(g);
     const li=mk(new THREE.CylinderGeometry(.4,.4,1.5,24,1,true),0x9fb4c4,GL);li.position.y=1.05;
     if(e.air)for(let f=0;f<9;f++){const fn=new THREE.Mesh(new THREE.CylinderGeometry(.66,.66,.035,32,1,true),FINM);fn.position.y=.45+f*.16;g.add(fn);const fd=new THREE.Mesh(new THREE.RingGeometry(.4,.66,32),FINM);fd.rotation.x=-Math.PI/2;fd.position.y=.45+f*.16;g.add(fd)}
@@ -433,10 +542,21 @@ function build3D(){
     const pg=plugAt(g,2.2,e.diesel),pi=mk(new THREE.CylinderGeometry(.38,.38,.42,24),0xb9c0c6),rod=mk(new THREE.CylinderGeometry(.06,.06,1,8),0xcc9966),pin=mk(new THREE.SphereGeometry(.12,10,8),0xe2b33e);
     pi.rotation.x=a;G.add(pi,rod,pin);const cm=e.flathead?[0,1].map(t=>{const dx=(k?.13:-.13)+(t?.22:-.22),lo=mk(LG,0xb0b6bd),vl=new THREE.Group();lo.position.set((bx(i)+xo)+dx,.55,0);G.add(lo);vl.position.set((bx(i)+xo)+dx,0,sIn*.62);
       const st=mk(new THREE.CylinderGeometry(.025,.025,.8,8),0xcfd4d8),vh=mk(new THREE.CylinderGeometry(.13,.065,.05,16),t?0xd9743a:0x4aa3df),sp=mk(new THREE.CylinderGeometry(.07,.07,.3,8,6),0xccaa33,{wireframe:true}),lf=mk(new THREE.CylinderGeometry(.05,.05,.4,10),0x8a9096);
-      st.position.y=1.38;vh.position.y=1.79;sp.position.y=1.2;lf.position.y=.78;vl.add(st,vh,sp,lf);bg.add(vl);return{lo,vl,t,fh:1}}):(e.v4?[[-.25,-.15,0],[-.25,.15,0],[.25,-.15,1],[.25,.15,1]]:[[-.3,0,0],[.3,0,1]]).map(([z,dx,t])=>{const lo=mk(LG,0xb0b6bd),vl=new THREE.Group();lo.position.set((bx(i)+xo)+dx,2.75,z);vl.position.set((bx(i)+xo)+dx,0,z);
-      const vr=e.v4?.09:.11,st=mk(new THREE.CylinderGeometry(.025,.025,.91,8),0xcfd4d8),hd=mk(new THREE.CylinderGeometry(vr,vr*.5,.05,16),t?0xd9743a:0x4aa3df),sp=mk(new THREE.CylinderGeometry(.07,.07,.3,8,6),0xccaa33,{wireframe:true});
-      st.position.y=2.175;hd.position.y=1.72;sp.position.y=2.2;vl.add(st,hd,sp);bg.add(lo,vl);return{lo,vl,t}});
-    P.push({x:(bx(i)+xo),a,ph:(e.ph[i]||0)+(e.flat&&k?180:0),pi,rod,pin,pl:pg.pl,fl:pg.fl,c:k*n+i+1,cm})}});
+      st.position.y=1.38;vh.position.y=1.79;sp.position.y=1.2;lf.position.y=.78;vl.add(st,vh,sp,lf);bg.add(vl);return{lo,vl,t,fh:1}}):e.ohv?[0,1].map(t=>{const st0=n===1?0:(k?.1:-.1),X=bx(i)+xo+st0+(t?.2:-.2),cY=camY(e),lo=mk(LG,0xb0b6bd),vl=new THREE.Group(),vw=new THREE.Group(),pr=new THREE.Group(),rk=new THREE.Group(),Z=sIn*.5;
+      lo.scale.x=.5;lo.position.set(X,cY,0);G.add(lo);pr.position.x=X;rk.position.set(X,2.84,sIn*.27);vw.position.set(X,1.72,0);if(e.cant){vw.rotation.z=t?-.1:.1;vw.rotation.x=sIn*(t?-.1:.1)}vw.add(vl);
+      (e.v4?[-.17,.17]:[0]).forEach(q=>{const vr=e.v4?.12:t?.13:.16,st=mk(new THREE.CylinderGeometry(.028,.028,1.08,8),0xcfd4d8),vh=mk(new THREE.CylinderGeometry(vr,vr*.45,.05,20),t?0xd9743a:0x4aa3df),sp=mk(new THREE.CylinderGeometry(.08,.08,.4,10,7),0xccaa33,{wireframe:true});st.position.set(0,.54,q);vh.position.set(0,0,q);sp.position.set(0,.68,q);vl.add(st,vh,sp)});
+      if(e.v4){const br=mk(new THREE.BoxGeometry(.1,.07,.46),0x8a9096);br.position.y=1.03;vl.add(br)}
+      const l0=cY*Math.cos(a)+.12,lf=mk(new THREE.CylinderGeometry(.075,.075,.3,12),0x8a9096),rl=2.82-l0-.3,rd=mk(new THREE.CylinderGeometry(.03,.03,rl,8),0xe8ecef);lf.position.set(0,l0+.15,Z);rd.position.set(0,l0+.3+rl/2,Z);pr.add(lf,rd);
+      const ar=mk(new THREE.BoxGeometry(.11,.08,.62),0xd8b04a,{metalness:.8,roughness:.3}),bl=mk(new THREE.CylinderGeometry(.06,.06,.15,12),0x555555);bl.rotation.z=Math.PI/2;rk.add(ar,bl);
+      bg.add(vw,pr,rk);return{lo,vl,pr,rk,t,off:Math.PI+a,si:sIn}}):(e.v4?[[0,-.17],[0,.17],[1,-.17],[1,.17]]:[[0,0],[1,0]]).map(([t,dx])=>{
+      /* overhead cam: lobe, follower and valve share one leaning axis; intake on the inside of the V */
+      const sd=t?-sIn:sIn,vw=new THREE.Group(),vl=new THREE.Group(),lo=mk(LG,0xb0b6bd);lo.scale.x=.6;lo.position.y=1.03;vw.position.set(bx(i)+xo+dx,1.72,sd*.2);vw.rotation.x=sd*tl0;vw.add(lo,vl);bg.add(vw);
+      const vr=t?.11:.13,st=mk(new THREE.CylinderGeometry(.022,.022,.88,8),0xcfd4d8),hd=mk(new THREE.CylinderGeometry(vr,vr*.45,.05,16),t?0xd9743a:0x4aa3df),sp=e.pneu?mk(new THREE.CylinderGeometry(.09,.09,.22,16),0xbfe3ff,{metalness:.2,roughness:.2,transparent:true,opacity:.6}):mk(new THREE.CylinderGeometry(.075,.075,.34,8,6),0xccaa33,{wireframe:true});
+      st.position.y=.44;sp.position.y=.62;vl.add(st,hd,sp);let fg=null;
+      if(e.ff){fg=new THREE.Group();fg.position.set(0,.87,-sd*.26);const b=mk(new THREE.BoxGeometry(.09,.05,.34),0xd8b04a,{metalness:.8,roughness:.3});b.position.z=sd*.14;fg.add(b,mk(new THREE.SphereGeometry(.045,10,8),0x555555));vw.add(fg)}
+      else{const b=mk(new THREE.CylinderGeometry(.1,.1,.16,16),0x8a9096);b.position.y=.83;vl.add(b)}
+      return{lo,vl,t,fg,sd}});
+    P.push({x:(bx(i)+xo),a,ph:a0-(e.fireAt?e.fireAt[e.order.indexOf(k*n+i+1)]:e.order.indexOf(k*n+i+1)*720/e.order.length),cp:360-a0,pi,rod,pin,pl:pg.pl,fl:pg.fl,c:k*n+i+1,cm})}});
   /* ---- lubrication: pump, pickup, main gallery, main bearings, piston cooling jets ---- */
   {const gz=.62,gy=-.42,gx=V3(-len/2-.05,gy,gz);
     seg(G,V3(-len/2,gy,gz),V3(len/2,gy,gz),.065,OILM);
@@ -491,6 +611,22 @@ function build3D(){
     const ds=mk(new THREE.CylinderGeometry(.17,.12,.45,16),0x1a1a1a);ds.position.set(-len/2+.05,1.0,0);G.add(ds);
     const gn=mk(new THREE.CylinderGeometry(.24,.24,.75,20),0x1a1a1a);gn.rotation.z=Math.PI/2;gn.position.set(-len/2-.1,.75,.95);G.add(gn);
     [-1,1].forEach(sd=>{const wo=mk(new THREE.CylinderGeometry(.11,.11,.3,12),0x8a8f94);wo.position.set(-len/2+.35,2.05*Math.cos(sd*45*R2),2.05*Math.sin(sd*45*R2));wo.rotation.x=sd*45*R2;G.add(wo)})}
+  CDR=[];if(!e.rot){const X=-len/2-.14,spin=(y,z,r,k,c)=>{const m=gear3(r,Math.max(10,Math.round(r*90)),.07,c||0x9aa0a6);m.position.set(X,y,z);G.add(m);CDR.push({m,k})};
+    const loop=cs=>{const pts=[];cs.forEach(([y,z,q])=>{for(let i=0;i<24;i++){const a=i/24*6.2832;pts.push([y+q*Math.cos(a),z+q*Math.sin(a)])}});pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+      const X2=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),half=l=>{const h=[];l.forEach(p=>{while(h.length>1&&X2(h[h.length-2],h[h.length-1],p)<=0)h.pop();h.push(p)});h.pop();return h},h=half(pts).concat(half(pts.slice().reverse()));h.push(h[0]);
+      poly(G,h.map(p=>V3(X,p[0],p[1])),e.drv==='belt'?.05:.032,MS(e.drv==='belt'?0x15181b:0x6d747b,{metalness:e.drv==='belt'?.1:.9,roughness:e.drv==='belt'?.9:.3}))};
+    if(e.ohv||e.flathead){const cY=camY(e);if(!e.bb&&!e.flathead){const cam=mk(new THREE.CylinderGeometry(.09,.09,len+.3,16),0x9aa0a6);cam.rotation.z=Math.PI/2;cam.position.y=cY;G.add(cam)}
+      if(e.drv==='gear'){spin(0,0,cY/3/1.06,1);spin(cY,0,cY*2/3/1.06,-.5,0xb08d57)}else{spin(0,0,.13,1);spin(cY,0,.26,.5);loop([[0,0,.16],[cY,0,.3]])}}
+    else{spin(0,0,.15,1);const t=(e.va||0)*R2,cz=.2+1.03*Math.sin(t),cy=1.72+1.03*Math.cos(t);e.b.forEach(a0=>{const a=a0*R2,at=(y,z)=>[y*Math.cos(a)-z*Math.sin(a),y*Math.sin(a)+z*Math.cos(a)],c1=at(cy,-cz),c2=at(cy,cz),q=Math.min(.3,cz-.06);
+      if(e.drv==='gear'){let d=-1;for(let y=.42;y<2.3;y+=.5){const g=at(y,0);spin(g[0],g[1],.235,d*.6,0xb08d57);d=-d}spin(c1[0],c1[1],q,d*.5);spin(c2[0],c2[1],q,d*.5)}
+      else{spin(c1[0],c1[1],q,.5);spin(c2[0],c2[1],q,.5);loop([[0,0,.18],[...c1,q*1.1],[...c2,q*1.1]])}})}}
+  if(e.bb){const OR=0xf2611c,cam=mk(new THREE.CylinderGeometry(.09,.09,len+.3,16),0x9aa0a6);cam.rotation.z=Math.PI/2;cam.position.y=camY(e);G.add(cam);
+    const q=IND.c4;FHC=q.g.clone();FHC.visible=true;FHCF=[];q.fl.forEach(f=>{const i=q.g.children.indexOf(f.m);FHCF.push({m:FHC.children[i],sec:f.sec})});G.add(FHC);
+    const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.font='bold 58px sans-serif';x.textAlign='center';x.fillText('454',128,53);const tx4=new THREE.CanvasTexture(c);
+    e.b.forEach(a0=>{const a=a0*R2,sd=Math.sign(a),g=new THREE.Group();g.rotation.x=a;G.add(g);const vc=new THREE.Mesh(new THREE.BoxGeometry(len,.5,.95),MS(OR,{metalness:.3,roughness:.4,transparent:true,opacity:.3,depthWrite:false}));vc.position.set(0,2.8,-sd*.2);g.add(vc);
+      const lb=new THREE.Mesh(new THREE.PlaneGeometry(1.3,.33),new THREE.MeshBasicMaterial({map:tx4,transparent:true,side:THREE.DoubleSide}));lb.position.set(0,3.06,-sd*.2);lb.rotation.set(-Math.PI/2,0,sd<0?Math.PI:0);g.add(lb)});
+    const ds=mk(new THREE.CylinderGeometry(.17,.12,.6,16),0x1a1a1a);ds.position.set(len/2-.05,2.15,0);G.add(ds);
+    const tc=new THREE.Mesh(new THREE.BoxGeometry(.12,1.3,.8),MS(OR,{metalness:.3,roughness:.5,transparent:true,opacity:.35,depthWrite:false}));tc.position.set(-len/2-.16,.3,0);G.add(tc)}
   RT.forEach(r=>pipe(V3(r.x,im[0],im[1]),V3(r.x,.9,.5),.09,0x7e8a94));
   const tbx=-len/2-.3,tbm=mk(new THREE.CylinderGeometry(.28,.28,.5,16),0x555e66);tbm.rotation.z=Math.PI/2;tbm.position.set(tbx,im[0],im[1]);G.add(tbm);
   BF=new THREE.Group();BF.position.set(tbx,im[0],im[1]);const bd=mk(new THREE.CylinderGeometry(.25,.25,.03,16),0xddddff);bd.rotation.z=Math.PI/2;BF.add(bd);G.add(BF);
@@ -506,14 +642,14 @@ function build3D(){
     poly(G,[V3(-len/2-.45,-.31,mz),V3(-len/2-.45,-2.9,mz),V3(-len/2-.45,-2.9,1.6),V3(-len/2-.85,-2.9,1.6)],.045,MS(0xff8a00,{roughness:.6}))}
   /* NOS bottle, line and nozzle */
   {const bxN=-len/2-1.3,bz=e.tu?-2.9:-2.3,BL=MS(0x1f4fd1,{metalness:.5,roughness:.35});NZ=V3(tbx-.15,im[0]+.3,im[1]);
-    const bt=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,1.5,32),BL);bt.position.set(bxN,-2.6,bz);G.add(bt);
-    const dome=new THREE.Mesh(new THREE.SphereGeometry(.32,24,12,0,6.2832,0,Math.PI/2),BL);dome.position.set(bxN,-1.85,bz);G.add(dome);
+    NOSG=new THREE.Group();NOSG.visible=nosKit;G.add(NOSG);const bt=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,1.5,32),BL);bt.position.set(bxN,-2.6,bz);NOSG.add(bt);
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(.32,24,12,0,6.2832,0,Math.PI/2),BL);dome.position.set(bxN,-1.85,bz);NOSG.add(dome);
     const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');x.fillStyle='#fff';x.font='bold 84px sans-serif';x.textAlign='center';x.fillText('NOS',128,96);
-    const lb=new THREE.Mesh(new THREE.CylinderGeometry(.325,.325,.5,32,1,true,-.9,1.8),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));lb.position.set(bxN,-2.5,bz);lb.rotation.y=Math.PI/2+Math.PI;G.add(lb);
-    seg(G,V3(bxN,-1.55,bz),V3(bxN,-1.4,bz),.07,MS(0xc0c0c0));NOSL=MS(0x2f6bff,{metalness:.6,roughness:.3});
-    poly(G,[V3(bxN,-1.4,bz),V3(bxN,NZ.y+.35,bz),V3(NZ.x,NZ.y+.35,bz),V3(NZ.x,NZ.y+.35,NZ.z),V3(NZ.x,NZ.y,NZ.z)],.035,NOSL);
-    const sol=mk(new THREE.BoxGeometry(.16,.2,.16),0x111111);sol.position.set(NZ.x,NZ.y+.35,NZ.z);G.add(sol);
-    NJ=new THREE.Mesh(new THREE.ConeGeometry(.2,.55,16,1,true),new THREE.MeshBasicMaterial({color:0xd8ecff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));NJ.position.set(NZ.x,NZ.y-.22,NZ.z);NJ.visible=false;G.add(NJ)}
+    const lb=new THREE.Mesh(new THREE.CylinderGeometry(.325,.325,.5,32,1,true,-.9,1.8),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true}));lb.position.set(bxN,-2.5,bz);lb.rotation.y=Math.PI/2+Math.PI;NOSG.add(lb);
+    seg(NOSG,V3(bxN,-1.55,bz),V3(bxN,-1.4,bz),.07,MS(0xc0c0c0));NOSL=MS(0x2f6bff,{metalness:.6,roughness:.3});
+    poly(NOSG,[V3(bxN,-1.4,bz),V3(bxN,NZ.y+.35,bz),V3(NZ.x,NZ.y+.35,bz),V3(NZ.x,NZ.y+.35,NZ.z),V3(NZ.x,NZ.y,NZ.z)],.035,NOSL);
+    const sol=mk(new THREE.BoxGeometry(.16,.2,.16),0x111111);sol.position.set(NZ.x,NZ.y+.35,NZ.z);NOSG.add(sol);
+    NJ=new THREE.Mesh(new THREE.ConeGeometry(.2,.55,16,1,true),new THREE.MeshBasicMaterial({color:0xd8ecff,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));NJ.position.set(NZ.x,NZ.y-.22,NZ.z);NJ.visible=false;NOSG.add(NJ)}
   /* turbos */
   for(let t=0;t<e.tu;t++){const sg=t?1:-1,my=e.flat||e.rot?0:.9,mz=e.flat?2.1:e.rot?1.5:e.b.length>1?1.75:1.3;TB.push(buildTurbo(V3(-len/2-.7,my,sg*mz),sg))}
   /* exhaust: runners, logs, downpipes, tailpipes */
@@ -536,7 +672,7 @@ function build3D(){
   if(e.tu){const IC=V3(-len/2-2.6,im[0],im[1]),ic=mk(new THREE.BoxGeometry(.35,1.1,1.6),0x6a7f90),fr=mk(new THREE.BoxGeometry(.36,1.1,1.6),0xaabbcc,{wireframe:true});ic.position.copy(IC);fr.position.copy(IC);G.add(ic,fr);
     CP.push(pipe(IC,V3(tbx-.2,im[0],im[1]),.14,0x3a5a78));
     TB.forEach(t=>CP.push(seg(G,t.comp,V3(IC.x+.18,IC.y,t.z<0?-.6:.6),.13,MS(0x3a5a78))))}
-  else if(!e.flathead&&!e.ipump&&!e.bs){const af=mk(new THREE.CylinderGeometry(.5,.5,.7,20),0xd9d2b8);af.rotation.z=Math.PI/2;af.position.set(tbx-1.1,im[0],im[1]);G.add(af);pipe(V3(tbx-.75,im[0],im[1]),V3(tbx-.2,im[0],im[1]),.2,0x555e66)}
+  else if(!e.flathead&&!e.ipump&&!e.bs&&!e.bb){const af=mk(new THREE.CylinderGeometry(.5,.5,.7,20),0xd9d2b8);af.rotation.z=Math.PI/2;af.position.set(tbx-1.1,im[0],im[1]);G.add(af);pipe(V3(tbx-.75,im[0],im[1]),V3(tbx-.2,im[0],im[1]),.2,0x555e66)}
   /* flywheel, starter, gearbox */
   fw=gear3(.95,48,.2,0x6b7782);fw.position.x=fx;const mkr=mk(new THREE.BoxGeometry(.1,.3,.2),0xff2d6f);mkr.position.y=.6;fw.add(mkr);G.add(fw);
   const sb=mk(new THREE.CylinderGeometry(.24,.24,.9,16),0x224488);sb.rotation.z=Math.PI/2;sb.position.set(fx-1.05,0,1.2);
@@ -638,10 +774,11 @@ function update3D(dt){
     const s=pz*dz+py*dy+Math.sqrt(.9025-(pz*dy-py*dz)**2);
     p.pin.position.set(p.x,py,pz);
     if(!p.dead){p.pi.position.set(p.x,dy*s,dz*s);const ax=dy*s-py,az=dz*s-pz;p.rod.position.set(p.x,py+ax/2,pz+az/2);p.rod.scale.y=Math.hypot(ax,az);p.rod.rotation.x=Math.atan2(az,ax)}
-    const cy=(va+p.ph)%720;p.cm.forEach(c=>{const rho=Math.PI+(cy-(c.t?630:90))/2*R2;c.lo.rotation.x=rho;c.vl.position.y=(c.fh?.14:-.11)*Math.pow(Math.max(0,-Math.cos(rho)),4)});
+    const cy=(va+p.ph+p.cp)%720;p.cm.forEach(c=>{const rho=Math.PI+(cy-(c.t?630:90))/2*R2;if(c.fg)c.fg.rotation.x=c.sd*.11/.26*Math.pow(Math.max(0,-Math.cos(rho)),4);if(c.rk){const L=(e.cam?.17:.12)*Math.pow(Math.max(0,-Math.cos(rho)),e.cam?2.6:4);c.lo.rotation.x=rho+c.off;c.vl.position.y=-L;c.pr.position.y=L*.85;c.rk.rotation.x=-c.si*L/.27;return}c.lo.rotation.x=rho;c.vl.position.y=(c.fh?.14:-.11)*Math.pow(Math.max(0,-Math.cos(rho)),4)});
     if(e.diesel)p.pl.material.emissive.setRGB(glowH,glowH*.32,0);else p.pl.material.color.setScalar(1-.92*foul[p.c-1]);
     {const fo=!dead&&flashOn(p.c);p.fl.visible=fo;if(fo&&!e.diesel)spark(p.x,1.75*Math.cos(p.a),1.75*Math.sin(p.a),2,3.5)}
   });
+  CDR.forEach(g=>g.m.rotation.x=va*R2*g.k);
   RT.forEach((r,i)=>{const th=(va+i*120)*R2;if(!r.dead){r.m.position.set(r.x,.22*Math.cos(th),.22*Math.sin(th));r.m.rotation.x=th/3}
     r.pl.material.color.setScalar(1-.92*foul[r.c-1]);{const fo=!dead&&flashOn(r.c);r.fl.visible=fo;if(fo)spark(r.x,1,0,2,3.5)}});
   /* turbos */
@@ -668,7 +805,7 @@ function update3D(dt){
   JET.visible=gasHeld;if(gasHeld){JET.scale.set(1+rnd(.3),1+rnd(.2),1+rnd(.3));if(Math.random()<dt*70)emit('g',INJ.clone().add(V3(rnd(.06),-.08,rnd(.06))),V3(rnd(.8)+.6+rpm/3000,-1.6,rnd(.8)),.5,.03+Math.random()*.03,0xffc23a)}
   /* induction */
   {['c1','c2','c4','sc'].forEach(k=>{if(IND[k])IND[k].g.visible=ind===k});if(FHC)FHC.visible=ind==='stock';
-    if(ind!=='stock'&&ind!=='sc')IND[ind].fl.forEach(f=>{const o=f.sec?sst(.6,.95,thr):thr;f.m.rotation.x=o*1.35});
+    if(ind!=='stock'&&ind!=='sc'||e.bb&&ind==='stock')(ind==='stock'?FHCF:IND[ind].fl).forEach(f=>{const o=f.sec?sst(.6,.95,thr):thr;f.m.rotation.x=o*1.35});
     if(ind==='sc')IND.sc.rot.forEach((r,i)=>r.rotation.x=(i?-1:1)*va*R2*1.8)}
   if(cur.bs&&BSF)BSF.rotation.x=va*R2;
   /* ERS */
@@ -765,7 +902,7 @@ function setupName(){return cur.name+' · '+({stock:'stock',c1:'1-bbl carb',c2:'
 function startPull(){if(pull){endPull();return}if(!running||dead){say('Start the engine first (hold the key or press E), then press Dyno pull.',4);return}
   pull={t:0,bins:{},bw:cur.red/80,lastR:rpm,still:0,prev:pedal,slot:freeSlot(),gov:!!cur.gov,red:cur.red};setPedal(1);
   say(cur.gov?'Dyno pull: governed engine. Close the pump load valve (=) to pull the speed down while it records.':'Dyno pull: full throttle, sweeping to redline…',4)}
-function pullStep(dt){const p=pull,e=cur;p.t+=dt;if(dead||!running){endPull();return}
+function pullStep(dt){const p=pull,e=cur;p.t+=dt;if(nosOn)p.nos=true;if(dead||!running){endPull();return}
   if(thr>.9&&rpm>e.idle*1.02){const k=Math.floor(rpm/p.bw),o=p.bins[k];if(!o||hpNow>o.hp)p.bins[k]={r:(k+.5)*p.bw,hp:Math.max(0,hpNow),tq:Math.max(0,tqNow)}}
   if(p.gov){if(p.t>30)endPull();return}
   if(rpm>p.lastR+5){p.lastR=rpm;p.still=0}else p.still+=dt;
@@ -773,7 +910,7 @@ function pullStep(dt){const p=pull,e=cur;p.t+=dt;if(dead||!running){endPull();re
 function endPull(){const p=pull;pull=null;setPedal(p.gov?p.prev:0);const pts=Object.values(p.bins).sort((a,b)=>a.r-b.r);
   if(pts.length<6){say('Run too short to save. Use a higher gear so the sweep takes a few seconds.',4);return}
   let ph=pts[0],pt=pts[0];pts.forEach(q=>{if(q.hp>ph.hp)ph=q;if(q.tq>pt.tq)pt=q});
-  RUNS.push({id:Date.now(),slot:p.slot,name:setupName(),pts:pts.map(q=>[Math.round(q.r),+q.hp.toFixed(1),+q.tq.toFixed(1)]),ph:[Math.round(ph.r),Math.round(ph.hp)],pt:[Math.round(pt.r),Math.round(pt.tq)],vis:true});
+  RUNS.push({id:Date.now(),slot:p.slot,name:setupName()+(p.nos?' · nitrous':''),pts:pts.map(q=>[Math.round(q.r),+q.hp.toFixed(1),+q.tq.toFixed(1)]),ph:[Math.round(ph.r),Math.round(ph.hp)],pt:[Math.round(pt.r),Math.round(pt.tq)],vis:true});
   saveRuns();runList();say('Run saved: '+fmt(ph.hp)+' hp at '+fmt(ph.r)+' rpm, '+fmt(pt.tq)+' lb-ft at '+fmt(pt.r)+' rpm.',5)}
 function runList(){const L=$('#runLeg');L.innerHTML='';RUNS.forEach(r=>{const sp=document.createElement('span');if(!r.vis)sp.className='off';
     const b=document.createElement('button');b.innerHTML='<i style="background:'+slotCol(r.slot)+'"></i>'+r.name+' — '+fmt(r.ph[1])+' hp';b.title=r.vis?'Hide this run':'Show this run';b.setAttribute('aria-pressed',r.vis);b.onclick=()=>{r.vis=!r.vis;saveRuns();runList()};
@@ -821,7 +958,7 @@ let gt=0;function gauges(dt){gt-=dt;if(gt>0)return;gt=.1;GAU.forEach((g,i)=>draw
 const sbtn=$('#start'),GB=[];
 function rebuild(){ersSOC=1;keyPos=0;keyHeld=false;atG=0;hydT=cellT;dead=false;strain=0;shk=0;flash=0;rpm=0;boost=0;running=false;starting=0;wRpm=0;fuel=0;egt=0;lk=false;coolT=oilT=cellT;op=0;build3D()}
 function list(){$('#list').innerHTML='';E.forEach(e=>{const b=document.createElement('button');b.setAttribute('role','radio');b.setAttribute('aria-checked',e===cur);
-  b.innerHTML='<b>'+e.name+'</b><span>'+e.sp+'</span>';b.onclick=()=>{cur=e;rpm=Math.min(rpm,e.red);cut=false;rebuild();setWave();list();if(e.diesel&&ind!=='stock'&&ind!=='sc')setInd('stock')};$('#list').appendChild(b)})}
+  b.innerHTML='<b>'+e.name+'</b><span>'+e.sp+'</span>';b.onclick=()=>{cur=e;va=vis=0;rpm=Math.min(rpm,e.red);cut=false;rebuild();setSnd();list();if(e.diesel&&ind!=='stock'&&ind!=='sc')setInd('stock');say('Valvetrain: '+e.vt+'.',6)};$('#list').appendChild(b)})}
 const GP={1:[26,26],2:[26,106],3:[66,26],4:[66,106],5:[106,26],0:[66,66]},kn=$('#knob'),shf=$('#shifter');let shd=false;
 const setK=(x,y)=>kn.setAttribute('transform','translate('+x+' '+y+')');
 function shiftTo(g){if(tx==='cvt'){cvtD=g>0?true:g<0?false:!cvtD;return}if(tx==='at'){atD=g>0?true:g<0?false:!atD;if(!atD)atG=0;return}gear=(g+6)%6;setK(...GP[gear])}
@@ -883,7 +1020,12 @@ function fsToggle(){const on=!stg.classList.contains('fs');stg.classList.toggle(
   try{if(on&&stg.requestFullscreen)stg.requestFullscreen().catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen()}catch(_){}}
 $('#fsb').onclick=fsToggle;$('#pnl').onclick=()=>{const h=stg.classList.toggle('nop');$('#pnl').textContent=h?'Show controls':'Hide controls'};document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&stg.classList.contains('fs'))fsToggle()});
 const hold=(el,on)=>{el.addEventListener('pointerdown',e=>{on(true);el.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,()=>on(false)))};
-hold($('#rev'),v=>revHeld=v);hold($('#gas'),v=>gasHeld=v);hold($('#nos'),v=>nosHeld=v);$('#nosR').onclick=()=>{nosLvl=1;say('NOS bottle refilled.',2)};
+hold($('#rev'),v=>revHeld=v);hold($('#gas'),v=>gasHeld=v);hold($('#nos'),v=>nosHeld=v);$('#nosR').onclick=()=>{if(!nosKit)return;nosLvl=1;say('NOS bottle refilled.',2)};
+function setNos(on,quiet){nosKit=on;nosLvl=1;if(!on)nosOn=false;if(NOSG)NOSG.visible=on;$('#nosRow').hidden=!on;gcv[GAU.findIndex(g=>g[0]==='NOS bottle')].hidden=!on;document.querySelectorAll('[data-nk]').forEach(x=>x.classList.toggle('sel',(x.dataset.nk==='1')===on));
+  try{localStorage.setItem('dynoNos',on?'1':'0')}catch(_){}if(!quiet)say(on?'Nitrous kit fitted, full bottle. Hold NOS (N) above 60% throttle.':'Nitrous kit removed.',4)}
+document.querySelectorAll('[data-nk]').forEach(b=>b.onclick=()=>setNos(b.dataset.nk==='1'));
+{let k=false;try{k=localStorage.getItem('dynoNos')==='1'}catch(_){}setNos(k,true)}
+$('#vol').value=Math.round(vol*100);$('#vol').addEventListener('input',()=>{vol=+$('#vol').value/100;if(out)out.gain.setTargetAtTime(vol*vol*1.4,AC.currentTime,.03);try{localStorage.setItem('dynoVol',vol)}catch(_){}});
 function setPedal(v){pedal=Math.min(1,Math.max(0,v));drawLever()}
 const CAMS=['zf','zt','zx','zo','zw','zc','zs'];drawLever();let camI=0;
 addEventListener('keydown',e=>{const tag=e.target.tagName,k=e.code;if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -903,6 +1045,7 @@ addEventListener('keydown',e=>{const tag=e.target.tagName,k=e.code;if(e.ctrlKey|
     case 'KeyB':document.querySelector('[data-ld="'+(ld==='drum'?'hydro':'drum')+'"]').click();break;
     case 'KeyT':document.querySelector('[data-tx="'+({m:'cvt',cvt:'at',at:'m'})[tx]+'"]').click();break;
     case 'KeyD':if(tx!=='m')shiftTo(1);break;
+    case 'KeyI':setNos(!nosKit);break;
     case 'KeyR':$('#nosR').click();break;
     case 'KeyP':if(cur.diesel)$('#glow').click();break;
     case 'KeyO':$('#oil').value=+$('#oil').value<50?100:0;break;
@@ -925,6 +1068,7 @@ function ui(){
   sbtn.textContent=dead?'Rebuild engine':(running||starting>0?'Stop (E)':'Auto start (E)');sbtn.classList.toggle('on',running||starting>0);
   $('#glow').classList.toggle('on',glowT>0);$('#glow').textContent=e.diesel?'Glow plugs '+Math.round(glowH*100)+'%'+(needGlow()>0?' (need '+Math.round(needGlow()*100)+'%)':''):'';
   $('#gas').classList.toggle('on',gasHeld);$('#nos').classList.toggle('on',nosOn);$('#nos').textContent='Hold for NOS (N) · '+Math.round(nosLvl*100)+'%';
+  $('#volv').textContent=vol>0?Math.round(vol*100)+'%':'muted';
   $('#oilv').textContent=oil+'%'+(oil<10?' (empty)':oil>110?' (overfilled)':oil>=90?' (full)':' (low)');
   $('#cellv').textContent=cellT+'°F'+(cellT<=0?' (arctic: slow cranking, thick oil'+(e.diesel?', needs glow plugs':'')+')':cellT>=105?' (hot: less power, runs hot)':'');
   $('#sBar').style.width=Math.min(100,strain/LIM*100)+'%';
