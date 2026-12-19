@@ -126,7 +126,7 @@ Works on desktop and phone. No install needed. Turn your sound on. Tap **Full sc
 - **Lubrication you can see:** oil pump and pickup, main oil gallery, main bearing feeds, and piston-cooling oil jets spraying under each piston. They follow the live oil pressure.
 - **Dyno instruments:** engine speed, torque, power, boost, air-fuel ratio, exhaust temperature, oil pressure, oil temperature, coolant temperature, intake air temperature, fuel flow, drum speed, drum power, ERS battery, NOS bottle pressure and test-cell temperature, plus the SAE J1349 correction factor
 - **Ways to break it:** too long at full throttle, running out of oil, overheating, over-revving or a diesel runaway. There's a rebuild button.
-- **Realistic engine sound, made live:** every cylinder fires its own exhaust pulse at its real crank angle into its own bank's pipe, so each engine has its own voice: V12 howl, boxer rumble, lumpy rotary idle, diesel knock, the flathead's burble and the Briggs *potato-potato*. Also starter whine, valvetrain, intake roar, turbo whistle and blow-off, supercharger whine, limiter stutter, exhaust pops and nitrous hiss. There's a volume slider.
+- **Realistic engine sound, made live:** every cylinder fires its own exhaust pulse at its real crank angle, through its own header and a muffler that smears it instead of ringing like a tube. You also hear the engine itself: combustion thumping through the block, each valve closing, chain or gear whine and intake roar. On top are the V12 howl, boxer rumble, rotary brap, 454 chop and diesel knock, plus starter, turbo, blow-off, supercharger, limiter, pops and nitrous. Put the **microphone** at the tailpipe, by the engine, or between (**A**), and set the volume.
 - Slow motion (1/10 and 1/100 speed) and camera presets
 
 ## Controls
@@ -148,6 +148,7 @@ Drag to orbit, pinch or scroll to zoom. Everything also has an on-screen button.
 | C | Cycle induction: stock / 1-, 2-, 4-barrel carb / supercharger |
 | X | Start / stop a dyno pull |
 | − / = | Hydraulic pump load valve −/+ 10% |
+| A | Microphone: both / engine / tailpipe |
 | I | Fit / remove the nitrous kit |
 | N | Hold for NOS (needs the kit) |
 | R | Refill the NOS bottle |

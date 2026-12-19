@@ -89,13 +89,13 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pw);outline-off
 </head>
 <body>
 <main>
-  <h1>Engine dyno <small style="font:600 14px Barlow,sans-serif;color:var(--mute);vertical-align:middle">version 3.2 · Dec 19</small></h1>
+  <h1>Engine dyno <small style="font:600 14px Barlow,sans-serif;color:var(--mute);vertical-align:middle">version 3.3 · Dec 19</small></h1>
   <p>Made by Adam David Phillips. Drag to orbit, pinch or scroll to zoom. Everything also works from a keyboard (see Keyboard keys).</p>
   <details id="keysD"><summary>Keyboard keys</summary>
   <div id="keys" aria-label="Keyboard controls">
     <div><kbd>K</kbd>Hold ignition key to START</div><div><kbd>E</kbd>Auto start / stop / rebuild</div><div><kbd>↑</kbd><kbd>↓</kbd>Throttle lever up / down</div><div><kbd>L</kbd>Throttle lever to idle</div><div><kbd>Space</kbd>Hold to rev</div>
     <div><kbd>S</kbd><kbd>Shift+S</kbd>Shift up / down</div><div><kbd>1</kbd>–<kbd>8</kbd><kbd>0</kbd>Pick gear / neutral</div><div><kbd>T</kbd>Manual / CVT / 10-speed auto</div><div><kbd>D</kbd>Drive (CVT or auto)</div><div><kbd>B</kbd>Drum or hydraulic pump load</div><div><kbd>C</kbd>Carb / supercharger choice</div><div><kbd>X</kbd>Dyno pull start / stop</div><div><kbd>−</kbd><kbd>=</kbd>Pump load valve −/+ 10%</div>
-    <div><kbd>I</kbd>Fit / remove nitrous kit</div><div><kbd>N</kbd>Hold for NOS</div><div><kbd>R</kbd>Refill NOS bottle</div><div><kbd>G</kbd>Hold to dump raw fuel</div><div><kbd>P</kbd>Glow plugs (diesel)</div>
+    <div><kbd>A</kbd>Microphone: both / engine / tailpipe</div><div><kbd>I</kbd>Fit / remove nitrous kit</div><div><kbd>N</kbd>Hold for NOS</div><div><kbd>R</kbd>Refill NOS bottle</div><div><kbd>G</kbd>Hold to dump raw fuel</div><div><kbd>P</kbd>Glow plugs (diesel)</div>
     <div><kbd>[</kbd><kbd>]</kbd>Cell temp −/+ 10°F</div><div><kbd>O</kbd>Oil: full / drain</div><div><kbd>V</kbd>Next camera view</div><div><kbd>M</kbd>Slow motion</div>
     <div><kbd>F</kbd>Full screen</div><div><kbd>H</kbd>Hide controls (full screen)</div><div><kbd>Esc</kbd>Exit full screen</div>
   </details>
@@ -142,6 +142,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--pw);outline-off
   <div id="sae"></div>
   <section class="ctl">
     <label>Engine volume: <output id="volv"></output> <input type="range" id="vol" min="0" max="100" value="80"></label>
+    <label>Microphone</label>
+    <div class="row c3"><button class="btn alt" data-mic="0">Tailpipe</button><button class="btn alt sel" data-mic=".5">Both</button><button class="btn alt" data-mic="1">Engine</button></div>
     <button class="btn alt" id="rev" style="grid-column:1/-1">Hold to rev (or press space)</button>
     <button class="btn gas" id="gas" style="grid-column:1/-1">Hold to dump raw fuel in the intake (or press G)</button>
     <div class="row c2" id="nosRow" hidden><button class="btn nos" id="nos">Hold for NOS (N)</button><button class="btn alt" id="nosR">Refill NOS bottle (R)</button></div>
@@ -222,22 +224,26 @@ let dead=false,strain=0,shk=0,flash=0,hpNow=0,tqNow=0,foul=[],fs=[],avgF=0,mf=fa
 let gth=0,ind='stock',scB=0,ld='drum',loadV=.4,hydP=0,hydQ=0,hydT=70,atD=false,atG=0,atT=0,shCut=0,keyPos=0,keyHeld=false,crankT=0,crankNeed=1.8,ersSOC=1,ersMode=0,ersHp=0,nosHeld=false,nosOn=false,nosLvl=1,nosP=745,nosMsg=0,nosKit=false,gA=0,camT=0,tx='m',cvtD=false,cvtR=2.5,Gc=0,fuel=0,gasHeld=false,egt=0,af=0,popQ=0,wRpm=0,wa=0,lk=false,whp=0,lastGear=0,cellT=70,coolT=70,oilT=70,iat=70,op=0,glowT=0,glowH=0,msg='',msgT=0,tflash=0,afr=0,ffl=0,dens=1,CF=1,smokeW=0;
 
 /* ---------- audio ---------- */
-/* Engine sound: every cylinder fires its own exhaust pulse at its real crank angle, into its own bank's pipe.
-   The pipe is a simple waveguide (pulses bounce off the open end), then tailpipe, intake, valvetrain, diesel knock, turbo and blower are added. */
+/* Engine sound, the way it reaches someone standing in the test cell:
+   EXHAUST  every cylinder fires its own pulse at its real crank angle, through its own header, into its bank's muffler. The muffler smears
+            the pulse (all-pass stages) instead of echoing it, so it doesn't ring like a tube.
+   ENGINE   combustion thumping through the block, each valve closing, timing gears or chain, intake roar, diesel knock, turbo, blower, fan. */
 function EngineDSP(sr){
   const TAU=6.283185307,clamp=(x,a,b)=>x<a?a:x>b?b:x,N=4096;
-  let C=null,ph=0,cyl=[],pipes=[],rpm=0,thr=0,bf=0,sc=0,ers=0,nos=0,nosN=0,vol=0,wp=0,sp=0,ep=0,crk=0,crkP=0,lim=0,seed=1234567,popE=0,popD=.999,popB=0,flare=0,wasRun=false,wn=0,wl=0,nh=0,nx=0,wait=0,iA=0,iB=0,bq=0;
-  const P={r:0,run:0,t:0,cut:0,mf:0,st:0,bf:0,tw:2000,sc:0,nos:0,cold:0,ers:0,inh:1};
+  let C=null,ph=0,cyl=[],pipes=[],rpm=0,thr=0,bf=0,sc=0,ers=0,nos=0,nosN=0,vol=0,wp=0,sp=0,ep=0,crk=0,crkP=0,lim=0,seed=1234567,popE=0,popD=.999,popB=0,flare=0,wasRun=false,wn=0,wl=0,nh=0,nx=0,wait=0,iA=0,iB=0,bq=0,vt=[],vp=0,vl=0,blk=[],bE=0,bS=0,gp=0,ml=0,mb=0,fnP=0,mic=.5,inN=0,pm=0,g1=0;
+  const P={r:0,run:0,t:0,cut:0,mf:0,st:0,bf:0,tw:2000,sc:0,nos:0,cold:0,ers:0,inh:1,mic:.5};
   const rnd=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return seed/2147483648};
   const reso=(f,q)=>{const w=TAU*f/sr,r=Math.exp(-w/(2*q));return{a:2*r*Math.cos(w),b:-r*r,g:(1-r*r)/2,y1:0,y2:0,x1:0,x2:0}};
   const ring=(o,x)=>{const y=o.g*(x-o.x2)+o.a*o.y1+o.b*o.y2;o.x2=o.x1;o.x1=x;o.y2=o.y1;o.y1=y;return y};
-  let tick=[reso(3100,9),reso(5200,10)],knk=[],intk=reso(300,2.2),tickX=0,knkE=0,kn2=0,kw8=-1,kpump=0;
+  let tick=[reso(2650,5),reso(4300,6),reso(6900,5)],knk=[],intk=reso(300,2.2),tickX=0,knkE=0,kn2=0,kw8=-1,kpump=0;
   function cfg(c){C=c;ph=0;
-    nx=0;wait=0;iA=iB=0;cyl=c.fire.map((a,i)=>({a:a/c.cycle,g:c.grp[i],dl:(c.rl?c.rl[i]:0)*sr/1000,q:-1,x:.3+.4*Math.abs(rnd()),trim:1+rnd()*(c.var||.07)}));
-    pipes=c.len.map((L,i)=>({buf:new Float32Array(N),w:0,n:clamp(2*L/520*sr,8,N-2),lp:0,f1:0,f2:0,hp:0,dc:0,nz:0,d:0,r:0,kd:0,kr:0,pan:c.len.length>1?(i?.62:.38):.5}));
+    nx=0;wait=0;iA=iB=0;cyl=c.fire.map((a,i)=>({a:a/c.cycle,g:c.grp[i],dl:(.25+(c.rl?c.rl[i]:0)+.35*Math.abs(rnd()))*sr/1000,br:1+rnd()*.25,q:-1,x:.3+.4*Math.abs(rnd()),trim:1+rnd()*(c.var||.07)}));
+    pipes=c.len.map((L,i)=>({buf:new Float32Array(N),w:0,n:clamp(2*L/520*sr,8,N-2),lp:0,f1:0,f2:0,hp:0,dc:0,nz:0,d:0,r:0,kd:0,kr:0,hs:0,br:1,ap:[[.00113,.00271,.00439],[.00127,.00253,.00467]][i%2].map(t=>({b:new Float32Array(1024),w:0,n:Math.round(t*(c.muf||1)*sr)})),pan:c.len.length>1?(i?.62:.38):.5}));
     intk=reso(c.inf||300,2.2);popE=0;
     const kf=c.kf||1;knk=[[430,7,1.5],[1020,11,1.5],[1830,13,1.25],[3050,13,1.7],[4600,10,1.4]].map(([f,q,v])=>{const o=reso(f*kf,q);o.v=v/(o.g*2);return o});   /* the iron block rings at these notes */
-    cyl.forEach(y=>y.kt=.72+.56*Math.abs(rnd()))}
+    cyl.forEach(y=>y.kt=.72+.56*Math.abs(rnd()));
+    blk=[[170,1.6,1.1],[390,2.6,1],[820,3.2,.8],[1550,3.6,.6],[2700,3.2,.42]].map(([f,q,v])=>{const o=reso(f*(c.bf||1),q);o.v=v/(o.g*2);return o});
+    vp=0;vl=0;vt=c.valves?cyl.flatMap(()=>[0,1]).map(()=>.45+.75*Math.abs(rnd())):[];if(vt.length)vt[1]*=1.5}
   function fire(y,frac){
     const idle=1-clamp(thr*1.6,0,1),slow=clamp(1-rpm/(C.red*.45),0,1),lope=C.lope*idle*slow;
     let amp;if(!P.run)amp=rpm>60?.05:0;
@@ -248,19 +254,20 @@ function EngineDSP(sr){
       if(C.cam){y.x=3.68*y.x*(1-y.x);const k=idle*clamp(1.5-rpm/(C.red*.32),0,1);amp*=1+k*(1.75*y.x-1.05)}amp*=1+.18*nos;if(flare>0){amp*=1.35;flare--}}
     amp*=y.trim;const u=pipes[y.g];
     const deg=sr*60/(Math.max(rpm,60)*360),td=clamp((C.pw||55)*deg,.00045*sr,.0032*sr),tr=clamp((.34-.18*thr)*.001*sr,.00009*sr,td*.4);
-    u.kd=Math.exp(-1/td);u.kr=Math.exp(-1/tr);const A=amp*C.pg;u.d+=A*Math.exp(-frac/td);u.r+=A*Math.exp(-frac/tr);iA+=1;iB+=1;
-    tickX+=C.mech*(.6+.5*rnd())*(P.run?1:.6);if(C.knock&&P.run&&!P.cut&&!P.mf){                /* fuel lights all at once: clack, then a smaller second hit as the main charge burns */
+    u.kd=Math.exp(-1/td);u.kr=Math.exp(-1/tr);u.br=y.br;const A=amp*C.pg;if(P.run&&!P.cut&&!P.mf)bE+=C.blk*y.kt*(.34+.66*thr)*(1+.16*rnd())*(amp>.2?1:.3);u.d+=A*Math.exp(-frac/td);u.r+=A*Math.exp(-frac/tr);iA+=1;iB+=1;
+    if(C.knock&&P.run&&!P.cut&&!P.mf){                /* fuel lights all at once: clack, then a smaller second hit as the main charge burns */
       const h=(thr<.06&&rpm>C.idle*1.5?.12:1)*C.knock*y.kt*(.62+.38*idle+.6*P.cold)*(1+.22*rnd());knkE+=h;kn2=h*(.35+.25*thr);kw8=sr*(.0011+.0005*Math.abs(rnd()));kpump=h*.12}}
   function render(L,R,n){
     if(!C){L.fill(0);R.fill(0);return}
     const ks=1-Math.exp(-1/(.018*sr)),kf=1-Math.exp(-1/(.03*sr)),G=pipes.length;
     const cut=clamp(C.lo+(C.hi-C.lo)*(.45+.55*thr)*(.5+.5*clamp(P.r/C.red,0,1)),200,sr*.4),kl=1-Math.exp(-TAU*cut/sr),khp=1-Math.exp(-TAU*(C.hp||75)/sr),kw=1-Math.exp(-TAU*C.wall/sr);
-    const drive=1+C.drv*(.25+.75*thr),kn=Math.exp(-1/(.00016*sr));
+    const drive=1+C.drv*.6*(.25+.75*thr),kb=Math.exp(-1/(.00045*sr)),kt=Math.exp(-1/(.00012*sr)),kn=Math.exp(-1/(.00016*sr));
     if(P.run&&!wasRun)flare=cyl.length*3;wasRun=!!P.run;
         const id=sr*60/Math.max(rpm,60)*.16,kia=Math.exp(-1/id),kib=Math.exp(-2.5/id);
     for(let i=0;i<n;i++){
       rpm+=(P.r-rpm)*ks;thr+=(P.t-thr)*kf;bf+=(P.bf-bf)*kf;sc+=(P.sc-sc)*kf;ers+=(P.ers-ers)*kf;nos+=(P.nos-nos)*kf;crk+=((P.st?1:0)-crk)*ks;
       const comp=crk>.005?.5+.5*Math.cos(TAU*ph*cyl.length):0,o=ph,dp=rpm*360/(60*sr*C.cycle)*(1-.3*crk*comp);ph+=dp;
+      if(vt.length){vp+=dp*vt.length;while(vp>=1){vp-=1;vl=(vl+1)%vt.length;tickX+=C.mech*vt[vl]*(.85+.3*rnd())*(.5+.5*Math.min(1,rpm/C.red*2))}}
       /* which cylinder is next to fire? */
       for(let z=0;z<4&&dp>0;z++){if(nx>=cyl.length){if(ph<1)break;ph-=1;nx=0}const y=cyl[nx];if(ph<y.a)break;const fr=Math.min(1,(ph-y.a)/dp);nx++;if(y.dl>0){if(y.q<0)wait++;y.q=y.dl-fr}else fire(y,fr)}
       if(wait)for(let k=0;k<cyl.length;k++){const y=cyl[k];if(y.q>=0){y.q-=1;if(y.q<0){wait--;fire(y,Math.min(1,-y.q))}}}
@@ -270,19 +277,26 @@ function EngineDSP(sr){
       const pp=popE*(popB*1.6+.5);
       for(let g=0;g<G;g++){const q=pipes[g];q.d*=q.kd;q.r*=q.kr;
         /* turbulence rides on the pulse: that is the rasp */
-        q.nz+=(w-q.nz)*.27;let x=(q.d-q.r)*(1+C.rasp*(.4+.6*thr)*q.nz*1.7)+(g===((popN)%G)?pp:pp*.25);
+        q.nz+=(w-q.nz)*.24;const fl=q.d-q.r;q.hs+=(w-q.hs)*.55;let x=fl*(1+C.rasp*(.4+.6*thr)*q.nz*1.9*q.br)+fl*fl*(w-q.hs)*C.jet*(.25+.75*thr)+(g===((popN)%G)?pp:pp*.25);
         let rp=q.w-q.n;if(rp<0)rp+=N;const i0=rp|0,ff=rp-i0,d=q.buf[i0]*(1-ff)+q.buf[(i0+1)%N]*ff;
-        q.lp+=(d-q.lp)*kw;const s=x-C.refl*q.lp;q.buf[q.w]=s;q.w=(q.w+1)%N;
-        q.dc+=(s-q.dc)*khp;let v=s-q.dc;                     /* no DC */
-        q.hp+=(v-q.hp)*.12;v=v*.75+(v-q.hp)*C.edge;            /* open tailpipe radiates the sharp part best */
-        v=Math.tanh(v*drive)/Math.pow(drive,.65);
+        q.lp+=(d-q.lp)*kw;q.buf[q.w]=x-.12*q.lp;q.w=(q.w+1)%N;x-=C.refl*.22*q.lp;            /* only a trace of pipe echo */
+        for(let z=0;z<3;z++){const a=q.ap[z];let k=a.w-a.n;if(k<0)k+=1024;const dl=a.b[k],y=x+.46*dl;a.b[a.w]=y;a.w=(a.w+1)&1023;x=dl-.46*y}   /* muffler: smear, no colour */
+        q.dc+=(x-q.dc)*khp;let v=x-q.dc;                     /* no DC */
+        q.hp+=(v-q.hp)*.12;v=v*.85+(v-q.hp)*C.edge;            /* open tailpipe radiates the sharp part best */
+        v=Math.tanh(v*drive)/Math.pow(drive,.72);
         q.f1+=(v-q.f1)*kl;q.f2+=(q.f1-q.f2)*kl;v=q.f1*.45+q.f2*.55;
         sl+=v*(1-q.pan);srr+=v*q.pan}
       let m=0;
-      /* intake honk */
-      m+=ring(intk,ink*(1+.5*w))*C.intake*P.inh*thr*thr*clamp(rpm/C.red*2,0,1);
-      /* valvetrain */
-      const tx=tickX*w;tickX*=.94;m+=(ring(tick[0],tx)+ring(tick[1],tx)*.7)*.5*(.6+.4*clamp(rpm/C.red,0,1));
+      /* intake roar: air gulped in lumps */
+      inN+=(w-inN)*.12;m+=ring(intk,ink*(.75+2.6*inN))*C.intake*P.inh*(.14+1.56*thr*thr)*clamp(rpm/C.red*2,.4,1);
+      /* combustion thumps the block */
+      bE*=kb;bS+=(bE-bS)*.5;const bx=bS*(1+.5*w);let b2=0;for(let z=0;z<5;z++)b2+=ring(blk[z],bx)*blk[z].v;m+=b2*.033;
+      /* valves: one click per closing */
+      tickX*=kt;const tx=tickX*(.55+.65*w);m+=(ring(tick[0],tx)*5+ring(tick[1],tx)*4+ring(tick[2],tx)*2.2)*.95;
+      /* bearings, chain or gears */
+      if(rpm>60){if(!(i&7))pm=Math.sin(TAU*ph*cyl.length);const rr=rpm/C.red;ml+=(w-ml)*.16;mb+=(ml-mb)*.02;m+=(ml-mb)*(.06+.17*rr)*C.rot*(1+.35*pm);
+        gp+=rpm/60*C.gt/sr;gp-=gp|0;const a=TAU*gp;m+=C.gw*(.25+.75*rr)*(g1=Math.sin(a),g1*(1.25+Math.cos(a)-g1*g1))*(1+.4*pm)*.034;
+        if(C.fan){fnP+=rpm/60*18/sr;fnP-=fnP|0;m+=C.fan*rr*rr*(.05*(w-ml)+.02*Math.sin(TAU*fnP))}}
       /* diesel combustion knock */
       if(C.knock){if(kw8>=0&&--kw8<0)knkE+=kn2;knkE*=kn;kpump*=.97;const kx=knkE*(.6+.7*w)+kpump*w;let ks2=0;for(let z=0;z<5;z++)ks2+=ring(knk[z],kx)*knk[z].v;m+=ks2*.1}
       /* turbo: compressor whistle and air rush */
@@ -295,29 +309,31 @@ function EngineDSP(sr){
       if(nos>.005){nh+=(w-nh)*.4;m+=nos*(w-nh)*.085}
       /* starter: 130-tooth ring gear whine, dragging on each compression */
       if(crk>.005){crkP+=rpm*(1-.16*comp)*130/60/sr;crkP-=crkP|0;const a=TAU*crkP;m+=crk*(.75+.5*(1-comp))*(.05*Math.sin(a)+.04*Math.sin(2*a)+.03*Math.sin(3*a)+.015*Math.sin(5*a)+.02*w*(1-comp))}
-      const V=C.vol;L[i]=Math.tanh((sl*1.25*V+m)*1.1);R[i]=Math.tanh((srr*1.25*V+m)*1.1)}
+      mic+=(P.mic-mic)*kf;const V=C.vol*1.25*(mic<.5?1:1.9-1.8*mic),mg=C.mg*(mic<.5?.2+1.6*mic:.2+1.6*mic);L[i]=Math.tanh((sl*V+m*mg)*1.1);R[i]=Math.tanh((srr*V+m*mg)*1.1)}
   }
   let popN=0;
   return{cfg,render,set(o){Object.assign(P,o)},pop(b){popN++;popE=Math.max(popE,b?2.6:1.1);popD=Math.exp(-1/((b?.03:.011)*sr))}};
 }
-/* sound recipe per engine. g: which pipe each firing goes to, len: pipe lengths (m), rl: extra header length per firing (ms) */
+/* sound recipe per engine, checked one by one. Exhaust: g which pipe each firing goes to, len pipes (m), lo/hi brightness, drv bite, rasp+jet gas noise,
+   edge crack, pw pulse width (deg), muf muffler size. Engine: blk combustion thump, bf block pitch, mech valve noise, rot bearings, gw/gt gear or chain whine and its teeth, intake roar */
 const SND=[
- {g:[0,1,0,1,0,1],len:[2.3,2.45],lo:420,hi:4300,drv:1.6,refl:.5,wall:1700,rasp:.55,edge:1.1,mech:.18,intake:.25,lope:.12},
- {g:[0,1,0,1,0,1,0,1],len:[1.75,1.85],lo:500,hi:7500,drv:2.2,refl:.62,wall:3200,rasp:.5,edge:1.9,mech:.22,intake:.9,inf:420,lope:.12},
- {g:[0,0,0,0,0,0,0,0,0],len:[1.75],fire:[0,120,240,360,480,600,720,840,960],cycle:1080,lo:700,hi:7800,drv:3.4,refl:.66,wall:3000,rasp:1.05,edge:2.2,mech:.03,intake:.35,inf:520,lope:.35,brap:1,var:.2,pw:62,hp:70},
- {g:[0,0,0,0],len:[2.6],rl:[0,0,5.2,5.2],lo:330,hi:3300,drv:1.5,refl:.55,wall:1500,rasp:.45,edge:.8,mech:.18,intake:.2,lope:.2},
- {g:[0,1,0,1,0,1,0,1,0,1,0,1],len:[1.45,1.5],lo:550,hi:8500,drv:1.9,refl:.6,wall:3800,rasp:.35,edge:2,mech:.18,intake:.8,inf:480,lope:.05},
- {g:[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1],len:[4.6,4.9],lo:300,hi:2100,drv:1.7,refl:.5,wall:900,rasp:.6,edge:.6,mech:.29,intake:.15,lope:.05,knock:.24,kf:.62,hp:32,tb:1.4},
- {g:[0,0,0,0,0,0],len:[1.15],lo:900,hi:9500,drv:2.2,refl:.45,wall:3600,rasp:.6,edge:1.8,mech:.14,intake:.3,lope:.05,tb:1.3},
- {g:null,len:[3.1,3.5],lo:300,hi:2500,drv:1.3,refl:.6,wall:1300,rasp:.4,edge:.6,mech:.22,intake:.6,inf:210,lope:.4,hp:40},
- {g:null,len:[3.2,3.4],lo:320,hi:2300,drv:1.4,refl:.52,wall:1100,rasp:.5,edge:.7,mech:.25,intake:.3,inf:220,lope:.1,knock:.8,hp:40},
- {g:[0,0],len:[.75],rl:[0,.6],lo:480,hi:3000,drv:1.6,refl:.5,wall:1800,rasp:.6,edge:.9,mech:.4,intake:.5,inf:260,lope:.15},
- {g:null,len:[2.5,2.7],lo:430,hi:4300,drv:2.3,refl:.62,wall:1900,rasp:.6,edge:1,mech:.3,intake:1,inf:240,lope:.25,cam:1,hp:50}
+ {g:[0,1,0,1,0,1],len:[2.3,2.45],lo:420,hi:4600,drv:1.6,refl:.5,wall:1700,rasp:.6,jet:.5,edge:1.1,blk:.8,bf:1,valves:1,mech:.5,rot:1,gw:.5,gt:21,intake:.35,lope:.12},
+ {g:[0,1,0,1,0,1,0,1],len:[1.75,1.85],lo:520,hi:8200,drv:2.1,refl:.62,wall:3200,rasp:.5,jet:.7,edge:2,muf:.7,blk:.42,bf:1.1,valves:1,mech:.5,rot:1.1,gw:.35,gt:23,intake:1.1,inf:420,lope:.12},
+ {g:[0,0,0,0,0,0,0,0,0],len:[1.75],fire:[0,120,240,360,480,600,720,840,960],cycle:1080,lo:700,hi:8200,drv:3,refl:.6,wall:3000,rasp:1.05,jet:1,edge:2.1,muf:.75,blk:.75,bf:1.25,mech:0,rot:1.5,gw:.9,gt:34,intake:.5,inf:520,lope:.35,brap:1,var:.2,pw:62,hp:70},
+ {g:[0,0,0,0],len:[2.6],rl:[0,0,3.6,3.6],lo:340,hi:3700,drv:1.5,refl:.55,wall:1500,rasp:.5,jet:.45,edge:.85,blk:.95,bf:.95,valves:1,mech:.5,rot:1,gw:.25,gt:20,intake:.3,lope:.2},
+ {g:[0,1,0,1,0,1,0,1,0,1,0,1],len:[1.45,1.5],lo:560,hi:9000,drv:1.8,refl:.6,wall:3800,rasp:.35,jet:.6,edge:2,muf:.7,blk:.5,bf:1.05,valves:1,mech:.38,rot:1.1,gw:.4,gt:24,intake:1,inf:480,lope:.05},
+ {g:[0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1],len:[4.6,4.9],lo:300,hi:2400,drv:1.7,refl:.5,wall:900,rasp:.65,jet:.4,edge:.6,muf:1.6,blk:.42,bf:.5,valves:1,mech:.9,rot:1.8,gw:1.6,gt:48,intake:.25,inf:180,lope:.05,knock:.2,kf:.62,hp:32,tb:1.4},
+ {g:[0,0,0,0,0,0],len:[1.15],lo:900,hi:10500,drv:2,refl:.45,wall:3600,rasp:.6,jet:.9,edge:1.9,muf:.5,blk:.5,bf:1.3,valves:1,mech:.45,rot:1.6,gw:1.6,gt:31,intake:.4,lope:.05,tb:1.3},
+ {g:null,len:[3.1,3.5],lo:310,hi:2800,drv:1.3,refl:.6,wall:1300,rasp:.45,jet:.35,edge:.65,muf:1.3,blk:.75,bf:.8,valves:1,mech:.55,rot:.9,gw:.7,gt:22,intake:.8,inf:210,lope:.4,hp:40},
+ {g:null,len:[3.2,3.4],lo:320,hi:2600,drv:1.4,refl:.52,wall:1100,rasp:.5,jet:.4,edge:.7,muf:1.3,blk:.9,bf:.75,valves:1,mech:.85,rot:1.2,gw:.9,gt:30,intake:.5,inf:220,lope:.1,knock:.65,hp:40},
+ {g:[0,0],len:[.75],rl:[0,.6],lo:480,hi:3400,drv:1.6,refl:.5,wall:1800,rasp:.65,jet:.6,edge:.95,muf:.6,blk:1.2,bf:1.25,valves:1,mech:1.1,rot:1.4,gw:.9,gt:26,fan:1.6,intake:.7,inf:260,lope:.15},
+ {g:null,len:[2.5,2.7],lo:440,hi:4700,drv:2.1,refl:.62,wall:1900,rasp:.65,jet:.6,edge:1.1,blk:.5,bf:.8,valves:1,mech:1.1,rot:1.1,gw:.4,gt:21,intake:1.3,inf:240,lope:.25,cam:1,hp:50}
 ];
 const VOL=[1.9,1.05,1.25,2.2,1,1.8,1.3,1.7,1.5,2.4,1.5];
+const MG=[1,1,1,1,1,1,1,1,1,1,1];
 function sndCfg(e){const i=E.indexOf(e),s=SND[i],n=e.order.length;
-  return Object.assign({},s,{fire:s.fire||e.fireAt||e.order.map((_,k)=>k*e.cycle/n),cycle:s.cycle||e.cycle,grp:s.g||e.order.map(c=>c>n/2?1:0),red:e.red,idle:e.idle,vol:VOL[i],pg:Math.min(1.1,2.6/Math.sqrt(n+1))})}
-let AC,out,amp,eng=null,noise,vol=.8;try{const v=parseFloat(localStorage.getItem('dynoVol'));if(v>=0&&v<=1)vol=v}catch(_){}
+  return Object.assign({},s,{fire:s.fire||e.fireAt||e.order.map((_,k)=>k*e.cycle/n),cycle:s.cycle||e.cycle,grp:s.g||e.order.map(c=>c>n/2?1:0),red:e.red,idle:e.idle,vol:VOL[i],mg:MG[i],pg:Math.min(1.1,2.6/Math.sqrt(n+1))})}
+let AC,out,amp,eng=null,noise,vol=.8,mic=.5;try{const v=parseFloat(localStorage.getItem('dynoMic'));if(v===0||v===1)mic=v}catch(_){}try{const v=parseFloat(localStorage.getItem('dynoVol'));if(v>=0&&v<=1)vol=v}catch(_){}
 const snd=m=>{if(eng)eng(m)};
 function setSnd(){snd({c:sndCfg(cur)})}
 function initAudio(){
@@ -354,7 +370,7 @@ function boom(){
 }
 function audio(){
   if(!eng)return;const e=cur,q=e.boost?Math.min(1,boost/e.boost):0;
-  snd({r:rpm,run:running&&!dead?1:0,t:e.gov?gth:thr,cut:cut||shCut>0?1:0,mf:mf?1:0,st:starting>0?1:0,bf:running?q:0,tw:1300+q*2600+rpm*.08*(e.diesel?3:1),sc:ind==='sc'&&running?.25+.75*scB/9:0,nos:nosOn?1:0,cold:Math.min(1,Math.max(0,(150-coolT)/150)),ers:ersMode>0?1:ersMode<0?.5:0,inh:ind==='stock'?(e.bb?1.5:1):ind==='sc'?.6:1.8});
+  snd({r:rpm,run:running&&!dead?1:0,t:e.gov?gth:thr,cut:cut||shCut>0?1:0,mf:mf?1:0,st:starting>0?1:0,bf:running?q:0,tw:1300+q*2600+rpm*.08*(e.diesel?3:1),sc:ind==='sc'&&running?.25+.75*scB/9:0,nos:nosOn?1:0,cold:Math.min(1,Math.max(0,(150-coolT)/150)),ers:ersMode>0?1:ersMode<0?.5:0,mic,inh:ind==='stock'?(e.bb?1.5:1):ind==='sc'?.6:1.8});
 }
 
 /* ---------- simulation ---------- */
@@ -1073,6 +1089,8 @@ function setNos(on,quiet){nosKit=on;nosLvl=1;if(!on)nosOn=false;if(NOSG)NOSG.vis
   try{localStorage.setItem('dynoNos',on?'1':'0')}catch(_){}if(!quiet)say(on?'Nitrous kit fitted, full bottle. Hold NOS (N) above 60% throttle.':'Nitrous kit removed.',4)}
 document.querySelectorAll('[data-nk]').forEach(b=>b.onclick=()=>setNos(b.dataset.nk==='1'));
 {let k=false;try{k=localStorage.getItem('dynoNos')==='1'}catch(_){}setNos(k,true)}
+function setMic(v){mic=v;document.querySelectorAll('[data-mic]').forEach(x=>x.classList.toggle('sel',+x.dataset.mic===v));try{localStorage.setItem('dynoMic',v)}catch(_){}}
+document.querySelectorAll('[data-mic]').forEach(b=>b.onclick=()=>setMic(+b.dataset.mic));setMic(mic);
 $('#vol').value=Math.round(vol*100);$('#vol').addEventListener('input',()=>{vol=+$('#vol').value/100;if(out)out.gain.setTargetAtTime(vol*vol*1.4,AC.currentTime,.03);try{localStorage.setItem('dynoVol',vol)}catch(_){}});
 function setPedal(v){pedal=Math.min(1,Math.max(0,v));drawLever()}
 const CAMS=['zf','zt','zx','zo','zw','zc','zs'];drawLever();let camI=0;
@@ -1093,6 +1111,7 @@ addEventListener('keydown',e=>{const tag=e.target.tagName,k=e.code;if(e.ctrlKey|
     case 'KeyB':document.querySelector('[data-ld="'+(ld==='drum'?'hydro':'drum')+'"]').click();break;
     case 'KeyT':document.querySelector('[data-tx="'+({m:'cvt',cvt:'at',at:'m'})[tx]+'"]').click();break;
     case 'KeyD':if(tx!=='m')shiftTo(1);break;
+    case 'KeyA':setMic(mic===.5?1:mic===1?0:.5);say('Microphone: '+(mic===.5?'between the engine and the tailpipe':mic?'next to the engine':'at the tailpipe')+'.',3);break;
     case 'KeyI':setNos(!nosKit);break;
     case 'KeyR':$('#nosR').click();break;
     case 'KeyP':if(cur.diesel)$('#glow').click();break;
